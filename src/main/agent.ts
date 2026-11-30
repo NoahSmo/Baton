@@ -114,6 +114,9 @@ export class AgentSession {
   private compactions = 0
   private compactedFrom: { preTokens: number; postTokens?: number } | null = null
   private contextTokens = 0
+  /** Live background tasks as the SDK last reported them, and what we know of each one's progress. */
+  private bgTasks: { task_id: string; task_type: string; subagent_type?: string; description: string }[] = []
+  private bgMeta = new Map<string, { startedAt: number; detail?: string; toolUses?: number }>()
 
   constructor(private readonly opts: AgentOptions) {
     this.sessionId = opts.sessionId
@@ -326,7 +329,9 @@ export class AgentSession {
       }
       this.denyAllPending('The session ended.')
       this.setStream('')
-      this.opts.emit({ type: 'background', tasks: [] })
+      this.bgTasks = []
+      this.bgMeta.clear()
+      this.emitBackground()
       this.opts.emit({ type: 'closed' })
     }
   }
@@ -335,6 +340,24 @@ export class AgentSession {
     if (text === this.streamed) return
     this.streamed = text
     this.opts.emit({ type: 'stream', text })
+  }
+
+  private emitBackground(): void {
+    this.opts.emit({
+      type: 'background',
+      tasks: this.bgTasks.map((task) => {
+        const meta = this.bgMeta.get(task.task_id) ?? { startedAt: Date.now() }
+        this.bgMeta.set(task.task_id, meta)
+        return {
+          id: task.task_id,
+          kind: task.subagent_type ?? task.task_type,
+          description: task.description,
+          startedAt: meta.startedAt,
+          detail: meta.detail,
+          toolUses: meta.toolUses
+        }
+      })
+    })
   }
 
   private handle(m: SDKMessage): void {
@@ -346,12 +369,19 @@ export class AgentSession {
           this.sessionId = m.session_id
           this.opts.emit({ type: 'session', sessionId: m.session_id, model: m.model })
         } else if (m.subtype === 'background_tasks_changed') {
-          this.opts.emit({
-            type: 'background',
-            tasks: m.tasks
-              .filter((task) => !task.ambient)
-              .map((task) => ({ id: task.task_id, kind: task.subagent_type ?? task.task_type, description: task.description }))
-          })
+          this.bgTasks = m.tasks.filter((task) => !task.ambient)
+          const live = new Set(this.bgTasks.map((task) => task.task_id))
+          for (const id of this.bgMeta.keys()) if (!live.has(id)) this.bgMeta.delete(id)
+          this.emitBackground()
+        } else if (m.subtype === 'task_started') {
+          this.bgMeta.set(m.task_id, { startedAt: Date.now() })
+          this.emitBackground()
+        } else if (m.subtype === 'task_progress') {
+          const meta = this.bgMeta.get(m.task_id) ?? { startedAt: Date.now() - m.usage.duration_ms }
+          meta.toolUses = m.usage.tool_uses
+          meta.detail = m.summary ?? (m.last_tool_name ? m.last_tool_name : meta.detail)
+          this.bgMeta.set(m.task_id, meta)
+          this.emitBackground()
         } else if (m.subtype === 'compact_boundary') {
           const from = { preTokens: m.compact_metadata.pre_tokens, postTokens: m.compact_metadata.post_tokens }
           // Typed by the user as /compact: the turn is theirs, only the notice is ours to add.
