@@ -54,6 +54,33 @@ interface Props {
   onContinue(): void
 }
 
+/** "45s", "3m 05s", "1h 02m". */
+function elapsed(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`
+}
+
+function BackgroundRow({ task }: { task: BackgroundTask }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const extra = [task.detail, task.toolUses ? `${task.toolUses} ↯` : null].filter(Boolean).join(' · ')
+  return (
+    <div className="background-task">
+      <span className="background-dot" />
+      <span className="background-kind">{task.kind}</span>
+      <span className="background-desc">{task.description}</span>
+      {extra && <span className="background-detail">{extra}</span>}
+      <span className="background-time">{elapsed(now - task.startedAt)}</span>
+    </div>
+  )
+}
+
 export function FeatureView({
   feature,
   project,
@@ -327,11 +354,7 @@ export function FeatureView({
               <div className="background-tasks">
                 <div className="background-title">{t.feature.backgroundRunning(background.length)}</div>
                 {background.map((task) => (
-                  <div key={task.id} className="background-task">
-                    <span className="background-dot" />
-                    <span className="background-kind">{task.kind}</span>
-                    <span className="background-desc">{task.description}</span>
-                  </div>
+                  <BackgroundRow key={task.id} task={task} />
                 ))}
               </div>
             )}

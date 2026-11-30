@@ -78,6 +78,11 @@ export interface BackgroundTask {
   /** Sub-agent type for agents ("Explore"), the task kind otherwise ("local_bash"). */
   kind: string
   description: string
+  /** When the task began, in ms since the epoch; the renderer derives a live elapsed time from it. */
+  startedAt: number
+  /** Latest sign of life: the task's own status line, else the last tool it ran. */
+  detail?: string
+  toolUses?: number
 }
 
 export type PermissionMode = 'default' | 'acceptEdits' | 'plan' | 'bypassPermissions'

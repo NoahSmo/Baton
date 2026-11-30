@@ -3215,6 +3215,22 @@ button.toggled:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+.background-detail {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.background-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Sidebar search, sort, pins and archive */
 
 .sidebar-search {
