@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatReset } from '../../shared/time'
-import type { AppStats, Feature, GitStatus, LinearStatus, UpdateInfo, UsageWarning, UsageWindow } from '../../shared/types'
+import type { AppStats, Feature, GitStatus, LinearStatus, SentryStatus, UpdateInfo, UsageWarning, UsageWindow } from '../../shared/types'
 import { formatUsd } from '../../shared/format'
 import { limitWindow } from '../../shared/i18n'
 import { downloadPercent } from '../../shared/version'
@@ -13,6 +13,8 @@ interface Props {
   current?: { feature: Feature; git: GitStatus | null }
   linear: LinearStatus
   onOpenLinear(): void
+  sentry: SentryStatus
+  onOpenSentry(): void
   version: string
   update: UpdateInfo | null
   onOpenUpdate(): void
@@ -42,7 +44,7 @@ function loadWindows(): UsageWindow[] {
   }
 }
 
-export function StatusBar({ features, current, linear, onOpenLinear, version, update, onOpenUpdate, terminal, onNextWaiting, nextWaitingShortcut, onOpenUsage }: Props) {
+export function StatusBar({ features, current, linear, onOpenLinear, sentry, onOpenSentry, version, update, onOpenUpdate, terminal, onNextWaiting, nextWaitingShortcut, onOpenUsage }: Props) {
   const t = useT()
   const lang = useLang()
   const count = (...statuses: Feature['status'][]) => features.filter((f) => statuses.includes(f.status)).length
@@ -196,6 +198,10 @@ export function StatusBar({ features, current, linear, onOpenLinear, version, up
       <button className="statusbar-linear" onClick={onOpenLinear}>
         <span className={`dot ${linear.connected ? 'done' : ''}`} />
         {linear.connected ? `Linear · ${linear.userName ?? t.statusbar.linearConnected}` : t.statusbar.connectLinear}
+      </button>
+      <button className="statusbar-linear" onClick={onOpenSentry}>
+        <span className={`dot ${sentry.connected ? 'done' : ''}`} />
+        {sentry.connected ? `Sentry · ${sentry.orgName ?? sentry.org}` : t.statusbar.connectSentry}
       </button>
     </footer>
   )

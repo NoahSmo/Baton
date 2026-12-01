@@ -294,33 +294,41 @@ export function NewFeatureDialog({
           }}
         />
 
-        <label>{t.newFeature.permissions}</label>
-        <div className="modes">
-          {PERMISSION_MODES.map((m) => (
-            <button
-              type="button"
-              key={m}
-              className={`mode${mode === m ? ' selected' : ''}`}
-              onClick={() => setMode(m)}
-              title={t.modes[m].hint}
-            >
-              {t.modes[m].label}
-            </button>
-          ))}
-        </div>
-        <p className="hint">{t.modes[mode].hint}</p>
+        <details className="dialog-disclosure">
+          <summary>
+            <span>{t.newFeature.agentSettings}</span>
+            <span className="disclosure-state">
+              {t.models[model].label} · {t.efforts[effort ?? 'default'].label} · {t.modes[mode].label}
+            </span>
+          </summary>
+          <label>{t.newFeature.permissions}</label>
+          <div className="modes">
+            {PERMISSION_MODES.map((m) => (
+              <button
+                type="button"
+                key={m}
+                className={`mode${mode === m ? ' selected' : ''}`}
+                onClick={() => setMode(m)}
+                title={t.modes[m].hint}
+              >
+                {t.modes[m].label}
+              </button>
+            ))}
+          </div>
+          <p className="hint">{t.modes[mode].hint}</p>
 
-        <label>{t.newFeature.model}</label>
-        <div>
-          <ModelPicker value={model} onChange={setModel} />
-        </div>
-        <p className="hint">{t.models[model].hint}</p>
+          <label>{t.newFeature.model}</label>
+          <div>
+            <ModelPicker value={model} onChange={setModel} />
+          </div>
+          <p className="hint">{t.models[model].hint}</p>
 
-        <label>{t.newFeature.effort}</label>
-        <div>
-          <EffortPicker value={effort} onChange={setEffort} />
-        </div>
-        <p className="hint">{t.efforts[effort ?? 'default'].hint}</p>
+          <label>{t.newFeature.effort}</label>
+          <div>
+            <EffortPicker value={effort} onChange={setEffort} />
+          </div>
+          <p className="hint">{t.efforts[effort ?? 'default'].hint}</p>
+        </details>
 
         {error && <p className="form-error" role="alert">{error}</p>}
 

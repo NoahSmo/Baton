@@ -459,6 +459,68 @@ export interface LinearStatus {
   userName?: string
 }
 
+/** What the user gives to reach a Sentry organisation. */
+export interface SentryConnectInput {
+  /** Organisation slug, as in `sentry.io/organizations/<slug>`. */
+  org: string
+  /** Auth token with the `event:read` and `project:read` scopes. */
+  token: string
+  /** Base URL of a self-hosted Sentry; sentry.io when empty. */
+  host?: string
+}
+
+export interface SentryStatus {
+  connected: boolean
+  org?: string
+  /** Display name of the organisation, once Sentry answered. */
+  orgName?: string
+}
+
+export interface SentryProject {
+  id: string
+  slug: string
+  name: string
+}
+
+export interface SentryIssue {
+  id: string
+  /** Short id such as `WEB-4F2`. */
+  shortId: string
+  title: string
+  /** Where it happens: a function or a route. */
+  culprit: string
+  level: string
+  /** Events received, as Sentry counts them. */
+  count: number
+  userCount: number
+  firstSeen: string
+  lastSeen: string
+  permalink: string
+  projectId: string
+  projectSlug: string
+  projectName: string
+}
+
+/** One frame of a stack trace, innermost last. */
+export interface SentryFrame {
+  filename: string
+  function: string | null
+  lineNo: number | null
+  inApp: boolean
+}
+
+export interface SentryEventDetails {
+  /** Exception type and message, when the event carries one. */
+  exception: { type: string; value: string } | null
+  frames: SentryFrame[]
+}
+
+/** Crash reports Guru sends about itself; off until the user turns it on. */
+export interface CrashReportingSettings {
+  enabled: boolean
+  dsn: string
+}
+
 export interface Feature {
   id: string
   projectId: string
@@ -895,6 +957,17 @@ export interface Api {
   getAppIcon(): Promise<AppIcon>
   /** Swaps the Dock icon (macOS) or the window icon (Linux) at once. */
   setAppIcon(icon: AppIcon): Promise<void>
+  sentryStatus(): Promise<SentryStatus>
+  /** Validates the token and organisation against Sentry before storing them. */
+  sentryConnect(input: SentryConnectInput): Promise<SentryStatus>
+  sentryDisconnect(): Promise<void>
+  sentryProjects(): Promise<SentryProject[]>
+  /** Unresolved issues, of one Sentry project or of all the organisation's. */
+  sentryIssues(projectId?: string): Promise<SentryIssue[]>
+  sentryEventDetails(issueId: string): Promise<SentryEventDetails>
+  /** Takes effect after a restart. */
+  getCrashReporting(): Promise<CrashReportingSettings>
+  setCrashReporting(settings: CrashReportingSettings): Promise<void>
   linearStatus(): Promise<LinearStatus>
   /** Validates the API key against Linear before storing it. */
   linearConnect(apiKey: string): Promise<LinearStatus>

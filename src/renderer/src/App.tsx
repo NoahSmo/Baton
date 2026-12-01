@@ -3,7 +3,7 @@ import { DICTS, langFromLocale, type Lang } from '../../shared/i18n'
 import { arrangeFeatures, neighbour, nextWaiting, SIDEBAR_SORTS, type SidebarSort } from '../../shared/features'
 import { linksFromLabels } from '../../shared/linear'
 import { resolveShortcut, shortcutLabel } from '../../shared/shortcuts'
-import type { BackgroundTask, Feature, FeatureStatus, LinearIssue, LinearStatus, Project, QaRun, StoredEvent, UpdateInfo } from '../../shared/types'
+import type { BackgroundTask, Feature, FeatureStatus, LinearIssue, LinearStatus, Project, QaRun, SentryStatus, StoredEvent, UpdateInfo } from '../../shared/types'
 import { BoardView } from './BoardView'
 import { ContinueDialog } from './ContinueDialog'
 import { CommandPalette, type PaletteEntry } from './CommandPalette'
@@ -16,6 +16,7 @@ import { LaunchDialog } from './LaunchDialog'
 import { QaDialog } from './QaDialog'
 import { LangContext } from './i18n'
 import { LinearDialog } from './LinearDialog'
+import { SentryDialog } from './SentryDialog'
 import type { BoardKind } from '../../shared/kanban'
 import { NewFeatureDialog } from './NewFeatureDialog'
 import { IS_MAC } from './platform'
@@ -65,7 +66,7 @@ type Dialog =
   | { kind: 'usage' }
   | { kind: 'palette' }
   | { kind: 'continue'; feature: Feature }
-  | { kind: 'project'; project?: Project } | { kind: 'linear' } | null
+  | { kind: 'project'; project?: Project } | { kind: 'linear' } | { kind: 'sentry' } | null
 
 export function App() {
   const [projects, setProjects] = useState<Project[]>([])
@@ -81,6 +82,7 @@ export function App() {
   const [background, setBackground] = useState<Record<string, BackgroundTask[]>>({})
   const [streams, setStreams] = useState<Record<string, string>>({})
   const [linear, setLinear] = useState<LinearStatus>({ connected: false })
+  const [sentry, setSentry] = useState<SentryStatus>({ connected: false })
   const [dialog, setDialog] = useState<Dialog>(null)
   /** The Kanban or Linear tab is showing instead of the conversation. */
   const [board, setBoard] = useState<BoardKind | null>(null)
@@ -218,6 +220,7 @@ export function App() {
 
   useEffect(() => {
     void window.api.linearStatus().then(setLinear)
+    void window.api.sentryStatus().then(setSentry)
     void window.api.getState().then((s) => {
       setProjects(s.projects)
       setFeatures(s.features)
@@ -399,6 +402,7 @@ export function App() {
     if (project && !boardShown) command('terminal', t.palette.terminal, '⌃`', () => setTerminalOpen((open) => !open))
     if (project) command('kanban', t.palette.kanban, null, () => setBoard('kanban'))
     if (project) command('linear', t.palette.linear, null, () => setBoard('linear'))
+    command('sentry', t.palette.sentry, null, () => setDialog({ kind: 'sentry' }))
     command('usage', t.palette.usage, null, () => setDialog({ kind: 'usage' }))
     command('settings', t.palette.settings, null, () => setDialog({ kind: 'settings' }))
     return [
@@ -626,6 +630,8 @@ export function App() {
         current={feature && !boardShown ? { feature, git } : undefined}
         linear={linear}
         onOpenLinear={() => setDialog({ kind: 'linear' })}
+        sentry={sentry}
+        onOpenSentry={() => setDialog({ kind: 'sentry' })}
         version={version}
         update={update}
         onOpenUpdate={() => setDialog({ kind: 'update' })}
@@ -703,6 +709,20 @@ export function App() {
         />
       )}
       {dialog?.kind === 'linear' && <LinearDialog status={linear} onChange={setLinear} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'sentry' && (
+        <SentryDialog
+          status={sentry}
+          linear={linear}
+          projects={projects}
+          current={project ?? undefined}
+          onChange={setSentry}
+          onLaunched={(f) => {
+            setDialog(null)
+            showFeature(f)
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog?.kind === 'settings' && (
         <SettingsDialog
           version={version}

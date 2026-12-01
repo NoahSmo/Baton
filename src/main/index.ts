@@ -33,6 +33,9 @@ import {
   type QaConfig,
   type LinearIssue,
   type LinearStatus,
+  type SentryConnectInput,
+  type SentryStatus,
+  type CrashReportingSettings,
   type ConfirmRequest,
   type MenuAction,
   type MenuModel,
@@ -62,6 +65,9 @@ import { commitFiles, gitDirOf, gitLog, headContent, mergePreview } from './git'
 import { draftHandoff } from './handoff'
 import { draftPullRequest, pullRequestSupport } from './pullRequest'
 import { LinearClient } from './linear'
+import { parseSentryTarget } from '../shared/sentry'
+import { SentryClient, type SentryAccess } from './sentry'
+import { initCrashReporting, normalizeCrashReporting } from './crashReporting'
 import { Manager } from './manager'
 import { draftCommitMessage } from './commitMessage'
 import { QaMonitor } from './qaMonitor'
@@ -112,6 +118,7 @@ if (app.isPackaged) adoptShellPath()
 const dataDir = process.env.BATON_DATA_DIR ?? join(homedir(), `.${APP_SLUG}`)
 
 const linearKey = new SecretFile(join(dataDir, 'linear.key'))
+const sentryKey = new SecretFile(join(dataDir, 'sentry.key'))
 const settingsFile = join(dataDir, 'settings.json')
 
 let lang: Lang = 'en'
@@ -141,6 +148,15 @@ function readSettings(): Record<string, unknown> {
 /** Keeps the settings it is not given. */
 function writeSettings(patch: Record<string, unknown>): void {
   writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), ...patch }, null, 2))
+}
+
+initCrashReporting(normalizeCrashReporting(readSettings().crashReporting), app.getVersion())
+
+/** The Sentry organisation to talk to: its token is in the keychain, the rest in the settings. */
+function sentryAccess(): SentryAccess | null {
+  const token = sentryKey.get()
+  const stored = readSettings().sentry as { org?: string; host?: string } | undefined
+  return token && stored?.org ? { token, org: stored.org, host: stored.host } : null
 }
 
 function applyClaudeAccounts(next: ClaudeAccounts): ClaudeAccounts {
@@ -251,6 +267,7 @@ function warnUsage(warning: UsageWarning | null): void {
 }
 
 const linear = new LinearClient(() => linearKey.get(), t)
+const sentry = new SentryClient(sentryAccess, t)
 
 let win: BrowserWindow | null = null
 let manager: Manager
@@ -778,6 +795,35 @@ function registerIpc(): void {
   ipcMain.handle('usage:windows', () => usageWindows.filter((w) => !w.resetsAt || w.resetsAt * 1000 > Date.now()))
   ipcMain.handle('usage:warning', () =>
     usageWarning?.resetsAt && usageWarning.resetsAt * 1000 < Date.now() ? null : usageWarning
+  )
+
+  ipcMain.handle('sentry:status', async (): Promise<SentryStatus> => {
+    const access = sentryAccess()
+    if (!access) return { connected: false }
+    try {
+      return { connected: true, org: access.org, orgName: await sentry.orgName() }
+    } catch {
+      // Offline or token revoked: the token stays, the issue list will report the actual error.
+      return { connected: true, org: access.org }
+    }
+  })
+  ipcMain.handle('sentry:connect', async (_e, input: SentryConnectInput): Promise<SentryStatus> => {
+    const access: SentryAccess = { ...parseSentryTarget(input.org, input.host), token: input.token.trim() }
+    const orgName = await sentry.orgName(access)
+    sentryKey.set(access.token)
+    writeSettings({ sentry: { org: access.org, host: access.host } })
+    return { connected: true, org: access.org, orgName }
+  })
+  ipcMain.handle('sentry:disconnect', () => {
+    sentryKey.clear()
+    writeSettings({ sentry: null })
+  })
+  ipcMain.handle('sentry:projects', () => sentry.projects())
+  ipcMain.handle('sentry:issues', (_e, projectId?: string) => sentry.issues(projectId))
+  ipcMain.handle('sentry:eventDetails', (_e, issueId: string) => sentry.eventDetails(issueId))
+  ipcMain.handle('crashReporting:get', () => normalizeCrashReporting(readSettings().crashReporting))
+  ipcMain.handle('crashReporting:set', (_e, settings: CrashReportingSettings) =>
+    writeSettings({ crashReporting: normalizeCrashReporting(settings) })
   )
 
   ipcMain.handle('linear:status', async (): Promise<LinearStatus> => {

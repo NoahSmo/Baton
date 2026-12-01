@@ -3,6 +3,7 @@ import type { LinearStatus } from '../../shared/types'
 import { useT } from './i18n'
 import { cleanError } from './NewFeatureDialog'
 import { DialogClose } from './DialogClose'
+import { IntegrationHeader } from './IntegrationHeader'
 
 interface Props {
   status: LinearStatus
@@ -38,18 +39,22 @@ export function LinearDialog({ status, onChange, onClose }: Props) {
 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="dialog" onSubmit={connect}>
+      <form className="dialog integration-dialog" onSubmit={connect}>
         <DialogClose onClose={onClose} />
-        <h2>Linear</h2>
+        <IntegrationHeader
+          icon="linear"
+          title="Linear"
+          connected={status.connected}
+          status={status.connected ? t.linear.connectedAs(status.userName) : t.linear.notConnected}
+        />
         {status.connected ? (
           <>
-            <p className="hint">
-              {t.linear.connectedAs(status.userName)} {t.linear.connectedBody}
-            </p>
+            <p className="hint">{t.linear.connectedBody}</p>
             <div className="dialog-actions">
               <button type="button" className="danger" onClick={disconnect}>
                 {t.linear.disconnect}
               </button>
+              <span className="dialog-actions-gap" />
               <button type="button" className="primary" onClick={onClose}>
                 {t.linear.done}
               </button>
