@@ -30,6 +30,7 @@ Guru (formerly Baton) is a desktop app for people who work with several [Claude 
 - [Going easy on your usage limit](#going-easy-on-your-usage-limit)
 - [How it works](#how-it-works)
 - [Linear (optional)](#linear-optional)
+- [Sentry (optional)](#sentry-optional)
 - [Themes](#themes)
 - [Updates](#updates)
 - [Data and privacy](#data-and-privacy)
@@ -162,6 +163,15 @@ The app works without Linear, and each project decides whether it is linked. Unt
 - **Start a feature from an issue.** It takes the issue's title, description and link as its first prompt, and the branch name Linear suggests, so Linear attaches the pull request to the issue. The issue moves to its team's first started state.
 - **Create and read issues** from the new agent dialog and the Linear tab, which lists projects and their open issues with state filters and a detail view.
 
+## Sentry (optional)
+
+Like Linear, Sentry is off until you connect it: the **Connect Sentry** button in the status bar (or *Open Sentry* in the command palette) takes your organisation slug and an auth token (Sentry → Settings → Developer Settings → internal integration, read access to Issues & Events and Projects). The token is stored encrypted with the system keychain. For a self-hosted Sentry, fill in its host too.
+
+- **Browse unresolved issues**, of one Sentry project or of the whole organisation.
+- **Start an agent from an issue.** The first prompt carries the issue, its counts, the exception and the stack trace of its latest event (the app's own frames first), and a link back to Sentry.
+- **File it in Linear on the way.** With Linear connected, tick *Also create a Linear issue* to create it in one of the Linear projects the chosen repository serves; the agent then starts on that issue like any other.
+- **Crash reports about Guru itself** are a separate, opt-in switch in the same dialog. Give it the DSN of your own Sentry project; it takes effect after a restart, and nothing is sent while it is off.
+
 ## Themes
 
 Studio (default), Baton, Graphite, Fjord, Rosy Dark, Wesur Dark, light themes (Latte, Snow, Rosy, Wesur), **Teenage Engineering** in light and dark, and your own: Settings has a color editor for custom themes, and lets you pick the app icon: the guru in 32-bit (default), 16-bit or 8-bit, or the classic Baton stick.
@@ -186,9 +196,10 @@ Everything stays on your machine, in `~/.baton/` (override with `BATON_DATA_DIR`
 | `settings.json` | language, theme, app icon, agents allowed at once, notifications |
 | `trash/` | uncommitted changes of deleted agents, for 7 days |
 | `linear.key` | your Linear API key, encrypted with the system keychain |
+| `sentry.key` | your Sentry auth token, encrypted with the system keychain |
 | `update.log` | output of the last Homebrew upgrade |
 
-The rail's layout (order and groups) is kept in the app's local storage. Guru talks to three services: Anthropic through Claude Code, Linear only if you connect it, and GitHub to check for updates. **There is no telemetry.**
+The rail's layout (order and groups) is kept in the app's local storage. Guru talks to four services: Anthropic through Claude Code, Linear and Sentry only if you connect them, and GitHub to check for updates. **There is no telemetry** unless you turn on crash reports in the Sentry dialog, which sends Guru's own errors to the Sentry project you name.
 
 ## Contributing
 
@@ -215,6 +226,8 @@ The renderer reloads on save; restart `npm run dev` after changing anything unde
 | `src/main/manager.ts` | projects, features, event journal, agent queue |
 | `src/main/worktree.ts` | git worktree lifecycle |
 | `src/main/linear.ts` | Linear GraphQL client |
+| `src/main/sentry.ts` | Sentry REST client |
+| `src/main/crashReporting.ts` | opt-in crash reports about Guru |
 | `src/main/updater.ts` | release check and Homebrew upgrade |
 | `src/main/menus.ts` | context menu contents |
 | `src/main/files.ts` | editor file access, confined to a worktree, and change watching |

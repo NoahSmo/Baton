@@ -176,6 +176,7 @@ const en = {
     creditUnknown: (kind: 'daily' | 'weekly') => `${kind === 'weekly' ? 'Weekly limit (7 days)' : 'Session limit (5 hours)'}: unknown until an agent reports`,
     connectLinear: 'Connect Linear',
     linearConnected: 'connected',
+    connectSentry: 'Connect Sentry',
     language: 'Language',
     theme: 'Theme',
     customThemes: 'Custom themes',
@@ -472,6 +473,7 @@ const en = {
     permissions: 'Permissions',
     model: 'Model',
     effort: 'Effort',
+    agentSettings: 'Agent settings',
     creating: 'Creating…',
     create: 'Create agent'
   },
@@ -577,6 +579,7 @@ const en = {
 
   linear: {
     connectedAs: (name?: string) => `Connected${name ? ` as ${name}` : ''}.`,
+    notConnected: 'Not connected',
     connectedBody:
       'Agents started from an issue use its branch name; any agent can be linked to one later. The issue moves to its started state when the agent begins.',
     disconnect: 'Disconnect',
@@ -586,6 +589,48 @@ const en = {
       'Create one in Linear under Settings → Security & access → Personal API keys. It is stored encrypted with the system keychain.',
     checking: 'Checking…',
     connect: 'Connect'
+  },
+
+  sentry: {
+    title: 'Sentry',
+    notConnected: 'Not connected',
+    orgHint: 'The part before .sentry.io in your Sentry address.',
+    tokenHelp: 'Create a personal token',
+    selfHosted: 'Self-hosted Sentry',
+    launchWithLinear: 'Create the Linear issue and start an agent',
+    seen: (when: string) => `seen ${when}`,
+    unresolved: (n: number) => `${n} unresolved`,
+    crashOn: 'On',
+    crashOff: 'Off',
+    tokenLabel: 'Auth token',
+    tokenHint:
+      'Needs the org:read, project:read and event:read scopes; nothing more. Stored encrypted with the system keychain.',
+    orgLabel: 'Organisation slug',
+    hostLabel: 'Host (self-hosted only)',
+    connectedAs: (org: string) => `Connected to ${org}.`,
+    checking: 'Checking…',
+    connect: 'Connect',
+    disconnect: 'Disconnect',
+    done: 'Done',
+    allProjects: 'All projects',
+    project: 'Sentry project',
+    repository: 'Repository',
+    loading: 'Loading issues…',
+    noIssues: 'No unresolved issue.',
+    events: (n: number, users: number) => `${n.toLocaleString('en')} events · ${users.toLocaleString('en')} users`,
+    launch: 'Start an agent',
+    launching: 'Starting…',
+    linearIssue: 'Also create a Linear issue',
+    linearProject: 'Linear project',
+    linearTeam: 'Linear team',
+    linearNone: 'This repository is linked to no Linear project.',
+    open: 'Open in Sentry',
+    crashTitle: 'Crash reports about Guru',
+    crashHint:
+      'Off by default. Once on, Guru sends its own crashes and errors to the Sentry project of this DSN, and nothing else: none of your prompts or conversations. Takes effect after a restart.',
+    crashEnabled: 'Send crash reports',
+    crashDsn: 'DSN',
+    crashSaved: 'Saved. Restart Guru to apply.'
   },
 
   menu: {
@@ -759,6 +804,9 @@ const en = {
     agentBusyPull: 'Stop the agent before pulling.',
     linearNotConnected: 'Linear is not connected.',
     linearHttp: (status: number) => `Linear answered with HTTP ${status}.`,
+    sentryNotConnected: 'Sentry is not connected.',
+    sentryUnreachable: (host: string) => `Cannot reach Sentry at ${host}. Leave the host empty unless Sentry is self-hosted.`,
+    sentryHttp: (status: number) => `Sentry answered with HTTP ${status}.`,
     linearCreateFailed: 'Linear did not create the issue.',
     trashGone: 'This backup no longer exists.',
     detachedHead: 'The worktree is not on a branch.'
@@ -792,6 +840,7 @@ const en = {
     settings: 'Open settings',
     usage: 'Show usage',
     linear: 'Open Linear',
+    sentry: 'Open Sentry',
     kanban: 'Open the Kanban board',
     waiting: 'Go to the next agent waiting for me'
   },
@@ -1046,6 +1095,7 @@ const fr: Dict = {
     creditUnknown: (kind) => `${kind === 'weekly' ? 'Limite hebdo (7 jours)' : 'Limite de session (5 heures)'} : inconnue tant qu’un agent n’a rien reporté`,
     connectLinear: 'Connecter Linear',
     linearConnected: 'connecté',
+    connectSentry: 'Connecter Sentry',
     language: 'Langue',
     theme: 'Thème',
     customThemes: 'Thèmes personnalisés',
@@ -1341,6 +1391,7 @@ const fr: Dict = {
     permissions: 'Permissions',
     model: 'Modèle',
     effort: 'Effort',
+    agentSettings: "Réglages de l'agent",
     creating: 'Création…',
     create: "Créer l'agent"
   },
@@ -1446,6 +1497,7 @@ const fr: Dict = {
 
   linear: {
     connectedAs: (name) => `Connecté${name ? ` en tant que ${name}` : ''}.`,
+    notConnected: 'Non connecté',
     connectedBody:
       "Les agents lancés depuis une issue reprennent son nom de branche ; tout agent peut être lié à une issue plus tard. L'issue passe à l'état démarré quand l'agent commence.",
     disconnect: 'Déconnecter',
@@ -1455,6 +1507,48 @@ const fr: Dict = {
       'Crée-la dans Linear : Settings → Security & access → Personal API keys. Elle est stockée chiffrée dans le trousseau système.',
     checking: 'Vérification…',
     connect: 'Connecter'
+  },
+
+  sentry: {
+    title: 'Sentry',
+    notConnected: 'Non connecté',
+    orgHint: 'La partie avant .sentry.io dans ton adresse Sentry.',
+    tokenHelp: 'Créer un token personnel',
+    selfHosted: 'Sentry auto-hébergé',
+    launchWithLinear: "Créer l'issue Linear et lancer un agent",
+    seen: (when) => `vue ${when}`,
+    unresolved: (n) => `${n} non résolue${n > 1 ? 's' : ''}`,
+    crashOn: 'Activé',
+    crashOff: 'Désactivé',
+    tokenLabel: "Token d'authentification",
+    tokenHint:
+      "Il lui faut les scopes org:read, project:read et event:read, rien de plus. Stocké chiffré dans le trousseau système.",
+    orgLabel: "Slug de l'organisation",
+    hostLabel: 'Hôte (auto-hébergé uniquement)',
+    connectedAs: (org) => `Connecté à ${org}.`,
+    checking: 'Vérification…',
+    connect: 'Connecter',
+    disconnect: 'Déconnecter',
+    done: 'OK',
+    allProjects: 'Tous les projets',
+    project: 'Projet Sentry',
+    repository: 'Dépôt',
+    loading: 'Chargement des issues…',
+    noIssues: 'Aucune issue non résolue.',
+    events: (n, users) => `${n.toLocaleString('fr')} événements · ${users.toLocaleString('fr')} utilisateurs`,
+    launch: 'Lancer un agent',
+    launching: 'Lancement…',
+    linearIssue: 'Créer aussi une issue Linear',
+    linearProject: 'Projet Linear',
+    linearTeam: 'Équipe Linear',
+    linearNone: "Ce dépôt n'est lié à aucun projet Linear.",
+    open: 'Ouvrir dans Sentry',
+    crashTitle: 'Rapports de crash de Guru',
+    crashHint:
+      "Désactivé par défaut. Activé, Guru envoie ses propres crashs et erreurs au projet Sentry de ce DSN, rien d'autre : ni tes prompts, ni tes conversations. Pris en compte au redémarrage.",
+    crashEnabled: 'Envoyer les rapports de crash',
+    crashDsn: 'DSN',
+    crashSaved: 'Enregistré. Redémarre Guru pour appliquer.'
   },
 
   menu: {
@@ -1627,6 +1721,9 @@ const fr: Dict = {
     agentBusyPull: "Arrête l'agent avant de faire un pull.",
     linearNotConnected: "Linear n'est pas connecté.",
     linearHttp: (status) => `Linear a répondu avec HTTP ${status}.`,
+    sentryNotConnected: "Sentry n'est pas connecté.",
+    sentryUnreachable: (host) => `Sentry est injoignable sur ${host}. Laisse l'hôte vide sauf si Sentry est auto-hébergé.`,
+    sentryHttp: (status) => `Sentry a répondu avec HTTP ${status}.`,
     linearCreateFailed: "Linear n'a pas créé l'issue.",
     trashGone: "Cette sauvegarde n'existe plus.",
     detachedHead: "Le worktree n'est pas sur une branche."
@@ -1660,6 +1757,7 @@ const fr: Dict = {
     settings: 'Ouvrir les réglages',
     usage: "Voir l'utilisation",
     linear: 'Ouvrir Linear',
+    sentry: 'Ouvrir Sentry',
     kanban: 'Ouvrir le Kanban',
     waiting: "Aller au prochain agent qui m'attend"
   },

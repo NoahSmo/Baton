@@ -1748,6 +1748,351 @@ button.attach:hover:not(:disabled) {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset;
 }
 
+/* Service dialogs: Sentry, Linear */
+
+.integration-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-3);
+  padding-right: 30px;
+}
+
+.integration-head h2 {
+  margin: 0;
+  padding-right: 0;
+}
+
+.integration-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+
+.integration-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.integration-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--faint);
+}
+
+.integration-status.on .integration-dot {
+  border: none;
+  background: var(--green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent);
+}
+
+.dialog.wide {
+  width: 660px;
+}
+
+/* A label with a link to where its value comes from. */
+.field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.field-head a,
+.sentry-launch-actions a {
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.field-head a:hover,
+.sentry-launch-actions a:hover {
+  text-decoration: underline;
+}
+
+.dialog-actions-gap {
+  flex: 1;
+}
+
+/* Settings folded away under a line that says what they are set to. */
+.dialog-disclosure {
+  margin-top: var(--sp-5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 0 var(--sp-4);
+}
+
+.dialog-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 38px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+
+.dialog-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dialog-disclosure > summary::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.dialog-disclosure[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.dialog-disclosure > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+.disclosure-state {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.disclosure-state.on {
+  color: var(--green);
+}
+
+.dialog-disclosure[open] {
+  padding-bottom: var(--sp-4);
+}
+
+.dialog-disclosure label:not(.settings-row) {
+  display: block;
+}
+
+.dialog-disclosure input:not([type='checkbox']) {
+  width: 100%;
+}
+
+.dialog .dialog-disclosure label.settings-row {
+  padding-inline: 0;
+}
+
+/* Sentry issues: a triage list whose picked issue unfolds in place into the launch. */
+
+.sentry-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-top: var(--sp-3);
+}
+
+.sentry-toolbar select {
+  width: auto;
+  min-width: 200px;
+}
+
+.sentry-toolbar .hint {
+  margin: 0 0 0 auto;
+}
+
+.sentry-issues {
+  margin-top: var(--sp-3);
+  max-height: min(420px, calc(100vh - 320px));
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bg) 40%, var(--panel));
+}
+
+.sentry-empty {
+  margin: 0;
+  padding: var(--sp-6) var(--sp-5);
+  text-align: center;
+}
+
+.sentry-issue {
+  --level: var(--red);
+  position: relative;
+}
+
+.sentry-issue[data-level='warning'] {
+  --level: var(--amber);
+}
+
+.sentry-issue:is([data-level='info'], [data-level='debug'], [data-level='sample']) {
+  --level: var(--blue);
+}
+
+.sentry-issue + .sentry-issue {
+  border-top: 1px solid var(--border);
+}
+
+/* The severity runs down the left edge; the level is also written out, so color is never the only sign. */
+.sentry-issue::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--level);
+  opacity: 0.85;
+}
+
+.sentry-issue-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-4);
+  width: 100%;
+  padding: 9px var(--sp-4) 9px var(--sp-5);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+}
+
+.sentry-issue-row:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.sentry-issue-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.sentry-issue.open .sentry-issue-row {
+  background: var(--raised);
+}
+
+.sentry-level {
+  justify-self: start;
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--level);
+  background: color-mix(in srgb, var(--level) 14%, transparent);
+}
+
+.sentry-issue-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sentry-issue-title,
+.sentry-issue-culprit {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sentry-issue-title {
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 500;
+}
+
+.sentry-issue-culprit {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+
+.sentry-issue-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sentry-launch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-4) var(--sp-4) var(--sp-5);
+  background: var(--raised);
+  animation: unfold var(--dur-base) var(--ease);
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.sentry-launch-fields {
+  display: flex;
+  flex-direction: column;
+}
+
+.sentry-launch-fields label:first-child {
+  margin-top: 0;
+}
+
+.dialog .sentry-launch-fields label.settings-row {
+  padding-inline: 0;
+  margin-top: var(--sp-2);
+}
+
+.sentry-launch-fields select + select {
+  margin-top: var(--sp-2);
+}
+
+.sentry-launch-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sentry-launch,
+  .dialog-disclosure > summary::before {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .sentry-issue-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sentry-level {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Linear */
 
 .feature-meta a {
@@ -1786,6 +2131,10 @@ button.attach:hover:not(:disabled) {
   border-radius: 0;
   text-align: left;
   padding: 6px 10px;
+}
+
+.issue-row.selected {
+  background: var(--hover);
 }
 
 .issue-picked {
