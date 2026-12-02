@@ -31,7 +31,7 @@ interface Props {
 /** Bars of the priority glyph that are lit, per Linear priority. */
 const PRIORITY_BARS: Record<number, number> = { 1: 4, 2: 3, 3: 2, 4: 1 }
 
-function PriorityIcon({ priority }: { priority: number }) {
+export function PriorityIcon({ priority }: { priority: number }) {
   const lit = PRIORITY_BARS[priority] ?? 0
   return (
     <span className={`priority-icon p${priority}`} aria-hidden>

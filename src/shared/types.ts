@@ -499,6 +499,8 @@ export interface SentryIssue {
   projectId: string
   projectSlug: string
   projectName: string
+  /** Events per hour over the last 24 hours, oldest first; empty when Sentry sent none. */
+  trend: number[]
 }
 
 /** One frame of a stack trace, innermost last. */

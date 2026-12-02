@@ -1,11 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { parseSentryTarget, sentryPrompt } from '../../shared/sentry'
+import { parseSentryTarget } from '../../shared/sentry'
 import { timeAgo } from '../../shared/time'
 import {
-  DEFAULT_AGENT_MODEL,
   type CrashReportingSettings,
   type Feature,
-  type LinearProject,
   type LinearStatus,
   type Project,
   type SentryIssue,
@@ -16,6 +14,7 @@ import { useLang, useT } from './i18n'
 import { IntegrationHeader } from './IntegrationHeader'
 import { cleanError } from './NewFeatureDialog'
 import { DialogClose } from './DialogClose'
+import { SentryLaunch } from './SentryLaunch'
 
 interface Props {
   status: SentryStatus
@@ -96,19 +95,6 @@ export function SentryDialog({ status, linear, projects, current, onChange, onLa
   const [issues, setIssues] = useState<SentryIssue[] | null>(null)
   const [picked, setPicked] = useState<SentryIssue | null>(null)
 
-  const [repoId, setRepoId] = useState(current?.id ?? projects[0]?.id ?? '')
-  const [linearProjects, setLinearProjects] = useState<LinearProject[]>([])
-  const [withLinear, setWithLinear] = useState(false)
-  const [linearProjectId, setLinearProjectId] = useState('')
-  const [teamId, setTeamId] = useState('')
-
-  const repo = projects.find((p) => p.id === repoId)
-  // Only the Linear projects the repository serves can take its issues.
-  const links = new Set((repo?.linearProjects ?? []).map((l) => l.id))
-  const candidates = linearProjects.filter((p) => links.has(p.id))
-  const linearProject = candidates.find((p) => p.id === linearProjectId) ?? candidates[0]
-  const team = linearProject?.teams.find((tm) => tm.id === teamId) ?? linearProject?.teams[0]
-
   useEffect(() => {
     if (!status.connected) return
     void window.api.sentryProjects().then(setSentryProjects, () => setSentryProjects([]))
@@ -133,11 +119,6 @@ export function SentryDialog({ status, linear, projects, current, onChange, onLa
     }
   }, [status.connected, projectId])
 
-  useEffect(() => {
-    if (!linear.connected) return
-    void window.api.linearProjects().then(setLinearProjects, () => setLinearProjects([]))
-  }, [linear.connected])
-
   async function connect(e: FormEvent) {
     e.preventDefault()
     if (!org.trim() || !token.trim() || busy) return
@@ -156,36 +137,6 @@ export function SentryDialog({ status, linear, projects, current, onChange, onLa
   async function disconnect() {
     await window.api.sentryDisconnect()
     onChange({ connected: false })
-  }
-
-  /** Starts an agent from the picked issue, after filing it in Linear when asked to. */
-  async function launch() {
-    if (!picked || !repo || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      // The stack trace is a bonus: an issue without a readable event still gives a prompt.
-      const details = await window.api.sentryEventDetails(picked.id).catch(() => null)
-      const prompt = sentryPrompt(picked, details)
-      const title = `${picked.shortId} ${picked.title}`
-      const linearIssue =
-        withLinear && team
-          ? await window.api.linearCreateIssue({ title, description: prompt, teamId: team.id, projectId: linearProject?.id })
-          : undefined
-      onLaunched(
-        await window.api.createFeature({
-          projectId: repo.id,
-          title: linearIssue ? `${linearIssue.identifier} ${linearIssue.title}` : title,
-          prompt,
-          permissionMode: 'default',
-          agentModel: DEFAULT_AGENT_MODEL,
-          ...(linearIssue ? { linearIssue } : {})
-        })
-      )
-    } catch (err) {
-      setError(cleanError(err))
-      setBusy(false)
-    }
   }
 
   const slug = parseSentryTarget(org).org
@@ -244,64 +195,13 @@ export function SentryDialog({ status, linear, projects, current, onChange, onLa
                         </span>
                       </button>
                       {open && (
-                        <div className="sentry-launch">
-                          <div className="sentry-launch-fields">
-                            <label htmlFor="sentry-repo">{t.sentry.repository}</label>
-                            <select id="sentry-repo" value={repoId} onChange={(e) => setRepoId(e.target.value)}>
-                              {projects.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.name}
-                                </option>
-                              ))}
-                            </select>
-                            {linear.connected && (
-                              <>
-                                <label className="settings-row">
-                                  <span>{t.sentry.linearIssue}</span>
-                                  <input
-                                    type="checkbox"
-                                    className="switch"
-                                    role="switch"
-                                    checked={withLinear && candidates.length > 0}
-                                    disabled={!candidates.length}
-                                    onChange={(e) => setWithLinear(e.target.checked)}
-                                  />
-                                </label>
-                                {!candidates.length && <p className="hint">{t.sentry.linearNone}</p>}
-                                {withLinear && candidates.length > 1 && (
-                                  <select
-                                    aria-label={t.sentry.linearProject}
-                                    value={linearProject?.id}
-                                    onChange={(e) => setLinearProjectId(e.target.value)}
-                                  >
-                                    {candidates.map((p) => (
-                                      <option key={p.id} value={p.id}>
-                                        {p.name}
-                                      </option>
-                                    ))}
-                                  </select>
-                                )}
-                                {withLinear && (linearProject?.teams.length ?? 0) > 1 && (
-                                  <select aria-label={t.sentry.linearTeam} value={team?.id} onChange={(e) => setTeamId(e.target.value)}>
-                                    {linearProject?.teams.map((tm) => (
-                                      <option key={tm.id} value={tm.id}>
-                                        {tm.name}
-                                      </option>
-                                    ))}
-                                  </select>
-                                )}
-                              </>
-                            )}
-                          </div>
-                          <div className="sentry-launch-actions">
-                            <a href={i.permalink} target="_blank" rel="noreferrer">
-                              {t.sentry.open}
-                            </a>
-                            <button type="button" className="primary" disabled={busy || !repo} onClick={launch}>
-                              {busy ? t.sentry.launching : withLinear && team ? t.sentry.launchWithLinear : t.sentry.launch}
-                            </button>
-                          </div>
-                        </div>
+                        <SentryLaunch
+                          issue={i}
+                          linear={linear}
+                          projects={projects}
+                          defaultProjectId={current?.id}
+                          onLaunched={onLaunched}
+                        />
                       )}
                     </div>
                   )

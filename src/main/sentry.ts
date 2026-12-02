@@ -21,6 +21,7 @@ interface RawIssue {
   lastSeen: string
   permalink: string
   project: { id: string; slug: string; name: string }
+  stats?: { '24h'?: [number, number][] }
 }
 
 interface RawFrame {
@@ -35,9 +36,10 @@ interface RawEvent {
   entries?: { type: string; data: { values?: { type?: string; value?: string; stacktrace?: { frames?: RawFrame[] } | null }[] } }[]
 }
 
-function toIssue({ project, culprit, count, ...issue }: RawIssue): SentryIssue {
+function toIssue({ project, culprit, count, stats, ...issue }: RawIssue): SentryIssue {
   return {
     ...issue,
+    trend: (stats?.['24h'] ?? []).map(([, n]) => n),
     culprit: culprit ?? '',
     count: Number(count) || 0,
     projectId: project.id,

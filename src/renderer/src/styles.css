@@ -1791,7 +1791,8 @@ button.attach:hover:not(:disabled) {
   border: 1.5px solid var(--faint);
 }
 
-.integration-status.on .integration-dot {
+.integration-status.on .integration-dot,
+.integration-dot.on {
   border: none;
   background: var(--green);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent);
@@ -2605,6 +2606,51 @@ input.mono {
   padding: 12px 20px 4px;
 }
 
+/* Search, filters and sort of an issue list, on one line while room allows. */
+.issues-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+  padding: var(--sp-4) 20px var(--sp-3);
+}
+
+.issues-search {
+  flex: 1 1 240px;
+  max-width: 360px;
+  padding-left: 30px;
+  background: var(--bg)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%239a9aa8' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M7 12.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM11 11l3.5 3.5'/%3E%3C/svg%3E")
+    no-repeat 10px 50% / 13px;
+}
+
+.issues-toolbar .filters {
+  margin: 0;
+}
+
+.issues-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 0 auto;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.issues-sort select {
+  width: auto;
+  padding: 3px 6px;
+  font-size: var(--fs-sm);
+}
+
+.issues-empty {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  color: var(--muted);
+}
+
 .linear-error,
 .linear-hint {
   margin: 8px 20px 0;
@@ -2613,16 +2659,121 @@ input.mono {
 .linear-list {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 12px 16px;
+  padding: 0 12px 16px;
+}
+
+/* One section per workflow category; its bar stays in view while its issues scroll under it. */
+.linear-group + .linear-group {
+  margin-top: var(--sp-3);
+}
+
+.linear-group-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 7px 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.linear-group-bar .linear-check {
+  flex: none;
+  width: auto;
+}
+
+.linear-group-bar .num {
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .linear-row {
   display: grid;
-  grid-template-columns: 16px 76px minmax(0, 1fr) 130px 150px 150px;
+  grid-template-columns: 16px 20px 72px minmax(0, 1fr) 24px 132px auto;
   align-items: center;
   gap: 12px;
-  padding: 6px 8px;
+  min-height: 40px;
+  padding: 4px 8px;
   border-radius: var(--r-md);
+  cursor: default;
+}
+
+.linear-row .issue-id {
+  color: var(--muted);
+}
+
+.linear-row.checked {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* The checkbox shows on demand, so the list reads as issues and not as a form. */
+.linear-row .linear-check:not(:checked) {
+  opacity: 0;
+}
+
+.linear-row:hover .linear-check,
+.linear-row .linear-check:focus-visible,
+.linear-list:has(.linear-row.checked) .linear-check {
+  opacity: 1;
+}
+
+.linear-priority {
+  display: inline-flex;
+}
+
+.linear-avatar {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.linear-avatar.none {
+  background: transparent;
+  border-style: dashed;
+}
+
+.linear-selection-bar {
+  position: sticky;
+  bottom: var(--sp-4);
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin: 0 auto var(--sp-4);
+  padding: 6px 6px 6px 14px;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+  font-size: var(--fs-sm);
+  animation: pop-in var(--dur-base) var(--ease);
+}
+
+.linear-selection-bar button {
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+button.quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+button.quiet:hover:not(:disabled) {
+  color: var(--text);
 }
 
 .linear-bulk {
@@ -2664,12 +2815,204 @@ input.mono {
 .linear-state {
   padding: 3px 6px;
   font-size: var(--fs-sm);
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.linear-row:hover .linear-state,
+.linear-state:focus-visible {
+  border-color: var(--border);
+  color: var(--text);
 }
 
 .linear-action {
   padding: 3px 10px;
   font-size: var(--fs-sm);
   white-space: nowrap;
+}
+
+.linear-row:hover .linear-action:not(.quiet):not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Linear or Sentry: the source of the Issues tab, above its list in the sidebar. */
+.issue-source-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin: 0 var(--sp-3) var(--sp-2);
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.issue-source-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: 5px 8px;
+  background: transparent;
+  border-color: transparent;
+  border-radius: calc(var(--radius) - 3px);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.issue-source-switch button.selected {
+  background: var(--raised);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.issue-source-switch .integration-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.sidebar-board-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Sentry issues as a table to triage: what, how much, how recently. */
+.sentry-board {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 12px 16px;
+}
+
+.sentry-board-head,
+.sentry-board-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 96px 72px 72px 108px;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.sentry-board-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 12px 7px 17px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.sentry-board-head span:nth-child(n + 4) {
+  text-align: right;
+}
+
+.sentry-board-issue {
+  border-bottom: 1px solid var(--border);
+}
+
+.sentry-board-issue::before {
+  top: 8px;
+  bottom: 8px;
+  border-radius: 2px;
+}
+
+.sentry-board-issue.open::before {
+  bottom: 0;
+}
+
+.sentry-board-row {
+  width: 100%;
+  padding: 9px 12px 9px 17px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+}
+
+.sentry-board-row:hover:not(:disabled) {
+  background: var(--panel);
+}
+
+.sentry-board-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.sentry-board-issue.open .sentry-board-row {
+  background: var(--panel);
+}
+
+.sentry-board-issue .sentry-launch {
+  background: var(--panel);
+  padding-left: 17px;
+}
+
+.sentry-board-issue .sentry-launch-fields {
+  max-width: 420px;
+}
+
+.sentry-trend {
+  width: 96px;
+  height: 20px;
+  fill: var(--level, var(--muted));
+}
+
+.sentry-num,
+.sentry-seen {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sentry-num:first-of-type {
+  color: var(--text);
+}
+
+.sentry-level-filter {
+  --level: var(--red);
+}
+
+.sentry-level-filter[data-level='warning'] {
+  --level: var(--amber);
+}
+
+.sentry-level-filter:is([data-level='info'], [data-level='debug']) {
+  --level: var(--blue);
+}
+
+.sentry-level-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--level);
+}
+
+@media (max-width: 900px) {
+  .sentry-board-head,
+  .sentry-board-row {
+    grid-template-columns: 62px minmax(0, 1fr) 72px 96px;
+  }
+
+  .sentry-board-head span:nth-child(3),
+  .sentry-board-head span:nth-child(5),
+  .sentry-board-row .sentry-trend,
+  .sentry-board-row .sentry-num + .sentry-num {
+    display: none;
+  }
+
+  .linear-row {
+    grid-template-columns: 16px 20px 64px minmax(0, 1fr) 24px auto;
+  }
+
+  .linear-row .linear-state {
+    display: none;
+  }
 }
 
 /* Context menu */

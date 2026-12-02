@@ -52,6 +52,7 @@ const en = {
     features: 'Agents',
     kanban: 'Kanban',
     linear: 'Linear',
+    issues: 'Issues',
     newFeature: 'New agent',
     filterByStatus: 'Filter by status',
     all: 'All',
@@ -677,6 +678,28 @@ const en = {
     copyEntry: { message: 'Copy message', input: 'Copy input', output: 'Copy output' }
   },
 
+  sentryView: {
+    notConnectedTitle: 'Sentry is not connected',
+    notConnectedBody: 'Connect your organisation to triage its unresolved issues and start agents from them.',
+    filter: 'Filter by title, id or culprit…',
+    levels: 'Levels',
+    sortBy: 'Sort by',
+    sorts: { lastSeen: 'Last seen', count: 'Events', users: 'Users' },
+    issue: 'Issue',
+    last24h: 'Last 24 h',
+    events: 'Events',
+    users: 'Users',
+    lastSeen: 'Last seen',
+    trendLabel: (n: number) => `${n} events in the last 24 hours`,
+    noMatch: 'No issue matches these filters.'
+  },
+
+  issueSource: {
+    label: 'Where the issues come from',
+    linear: 'Linear',
+    sentry: 'Sentry'
+  },
+
   linearView: {
     tab: 'Linear',
     myIssues: 'My issues',
@@ -688,6 +711,8 @@ const en = {
     needRepository: 'No repository is linked to this Linear project: you choose one each time you start an agent.',
     needProject: 'Add a project first: an agent needs a git repository.',
     startFeature: 'Start agent',
+    clearSelection: 'Clear',
+    selectGroup: (name: string) => `Select every issue in ${name}`,
     selectAll: 'Select all',
     selected: (n: number) => `${n} selected`,
     startMany: (n: number) => `Start ${n} ${n === 1 ? 'agent' : 'agents'}`,
@@ -972,6 +997,7 @@ const fr: Dict = {
     features: 'Agents',
     kanban: 'Kanban',
     linear: 'Linear',
+    issues: 'Issues',
     newFeature: 'Nouvel agent',
     filterByStatus: 'Filtrer par statut',
     all: 'Tous',
@@ -1595,6 +1621,28 @@ const fr: Dict = {
     copyEntry: { message: 'Copier le message', input: "Copier l'entrée", output: 'Copier la sortie' }
   },
 
+  sentryView: {
+    notConnectedTitle: "Sentry n'est pas connecté",
+    notConnectedBody: 'Connecte ton organisation pour trier ses issues non résolues et lancer des agents dessus.',
+    filter: 'Filtrer par titre, id ou fichier…',
+    levels: 'Niveaux',
+    sortBy: 'Trier par',
+    sorts: { lastSeen: 'Dernière vue', count: 'Événements', users: 'Utilisateurs' },
+    issue: 'Issue',
+    last24h: 'Dernières 24 h',
+    events: 'Événements',
+    users: 'Utilisateurs',
+    lastSeen: 'Vue',
+    trendLabel: (n) => `${n} événements sur les dernières 24 heures`,
+    noMatch: 'Aucune issue ne correspond à ces filtres.'
+  },
+
+  issueSource: {
+    label: 'Source des issues',
+    linear: 'Linear',
+    sentry: 'Sentry'
+  },
+
   linearView: {
     tab: 'Linear',
     myIssues: 'Mes issues',
@@ -1606,6 +1654,8 @@ const fr: Dict = {
     needRepository: "Aucun dépôt n'est lié à ce projet Linear : tu en choisis un à chaque agent lancé.",
     needProject: "Ajoute d'abord un projet : un agent a besoin d'un dépôt git.",
     startFeature: 'Lancer un agent',
+    clearSelection: 'Effacer',
+    selectGroup: (name) => `Sélectionner toutes les issues ${name}`,
     selectAll: 'Tout sélectionner',
     selected: (n) => `${n} ${n > 1 ? 'sélectionnées' : 'sélectionnée'}`,
     startMany: (n) => `Lancer ${n} ${n > 1 ? 'agents' : 'agent'}`,

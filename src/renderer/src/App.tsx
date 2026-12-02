@@ -4,7 +4,7 @@ import { arrangeFeatures, neighbour, nextWaiting, SIDEBAR_SORTS, type SidebarSor
 import { linksFromLabels } from '../../shared/linear'
 import { resolveShortcut, shortcutLabel } from '../../shared/shortcuts'
 import type { BackgroundTask, Feature, FeatureStatus, LinearIssue, LinearStatus, Project, QaRun, SentryStatus, StoredEvent, UpdateInfo } from '../../shared/types'
-import { BoardView } from './BoardView'
+import { BoardView, ISSUE_SOURCES, type IssueSource } from './BoardView'
 import { ContinueDialog } from './ContinueDialog'
 import { CommandPalette, type PaletteEntry } from './CommandPalette'
 import { ConfirmHost } from './ConfirmHost'
@@ -83,6 +83,7 @@ export function App() {
   const [streams, setStreams] = useState<Record<string, string>>({})
   const [linear, setLinear] = useState<LinearStatus>({ connected: false })
   const [sentry, setSentry] = useState<SentryStatus>({ connected: false })
+  const [issueSource, setIssueSource] = usePersisted<IssueSource>('issue-source', 'linear', ISSUE_SOURCES)
   const [dialog, setDialog] = useState<Dialog>(null)
   /** The Kanban or Linear tab is showing instead of the conversation. */
   const [board, setBoard] = useState<BoardKind | null>(null)
@@ -401,8 +402,15 @@ export function App() {
     if (feature && !boardShown) command('editor', t.palette.editor, shortcutLabel('toggleEditor', IS_MAC), () => toggleEditor(feature.id))
     if (project && !boardShown) command('terminal', t.palette.terminal, '⌃`', () => setTerminalOpen((open) => !open))
     if (project) command('kanban', t.palette.kanban, null, () => setBoard('kanban'))
-    if (project) command('linear', t.palette.linear, null, () => setBoard('linear'))
-    command('sentry', t.palette.sentry, null, () => setDialog({ kind: 'sentry' }))
+    if (project) command('linear', t.palette.linear, null, () => {
+      setIssueSource('linear')
+      setBoard('linear')
+    })
+    command('sentry', t.palette.sentry, null, () => {
+      if (!project || !sentry.connected) return setDialog({ kind: 'sentry' })
+      setIssueSource('sentry')
+      setBoard('linear')
+    })
     command('usage', t.palette.usage, null, () => setDialog({ kind: 'usage' }))
     command('settings', t.palette.settings, null, () => setDialog({ kind: 'settings' }))
     return [
@@ -534,6 +542,14 @@ export function App() {
                 features={features}
                 defaultProjectId={activeProjectId}
                 onConnect={() => setDialog({ kind: 'linear' })}
+                source={issueSource}
+                onSource={setIssueSource}
+                sentry={sentry}
+                onConnectSentry={() => setDialog({ kind: 'sentry' })}
+                onLaunched={(f) => {
+                  setBoard(null)
+                  showFeature(f)
+                }}
                 onStart={(issue, repos) => {
                   // The board puts the repository to start in first.
                   const repositories = repos.length ? repos : projects
