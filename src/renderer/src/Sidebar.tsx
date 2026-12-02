@@ -223,7 +223,7 @@ export function Sidebar({
           <Icon name="kanban" size={13} /> {t.sidebar.kanban}
         </button>
         <button role="tab" aria-selected={board === 'linear'} className={`sidebar-tab${board === 'linear' ? ' selected' : ''}`} onClick={() => onBoard('linear')}>
-          <Icon name="linear" size={13} /> {t.sidebar.linear}
+          <Icon name="issues" size={13} /> {t.sidebar.issues}
         </button>
       </div>
       {board ? (

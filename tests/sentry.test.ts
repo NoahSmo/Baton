@@ -22,7 +22,8 @@ const issue: SentryIssue = {
   permalink: 'https://sentry.io/organizations/acme/issues/1/',
   projectId: '9',
   projectSlug: 'web',
-  projectName: 'Web'
+  projectName: 'Web',
+  trend: []
 }
 
 function respond(body: unknown, status = 200) {
@@ -41,11 +42,11 @@ describe('sentryBase', () => {
 describe('SentryClient', () => {
   it('sends the token as a bearer and maps issues', async () => {
     const fetchImpl = respond([
-      { id: '1', shortId: 'WEB-4F2', title: 'Boom', culprit: null, level: 'error', count: '7', userCount: 2, firstSeen: 'a', lastSeen: 'b', permalink: 'p', project: { id: '9', slug: 'web', name: 'Web' } }
+      { id: '1', shortId: 'WEB-4F2', title: 'Boom', culprit: null, level: 'error', count: '7', userCount: 2, firstSeen: 'a', lastSeen: 'b', permalink: 'p', project: { id: '9', slug: 'web', name: 'Web' }, stats: { '24h': [[1, 0], [2, 5]] } }
     ])
     const client = new SentryClient(() => access, undefined, fetchImpl as unknown as typeof fetch)
     const [first] = await client.issues('9')
-    expect(first).toMatchObject({ count: 7, culprit: '', projectId: '9', projectSlug: 'web' })
+    expect(first).toMatchObject({ count: 7, culprit: '', projectId: '9', projectSlug: 'web', trend: [0, 5] })
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toContain('https://sentry.io/api/0/organizations/acme/issues/?')
     expect(url).toContain('project=9')

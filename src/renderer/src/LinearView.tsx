@@ -7,10 +7,26 @@ import { openContextMenu } from './contextMenu'
 import { CreateIssueDialog } from './CreateIssueDialog'
 import { useT } from './i18n'
 import { IssueDetailDialog } from './IssueDetailDialog'
-import { IssueStateFilter, matchesIssueFilter } from './IssueStateFilter'
-import { KanbanBoard } from './KanbanBoard'
+import { IssueStateFilter, matchesIssueFilter, STATE_TYPE_DOT } from './IssueStateFilter'
+import { KanbanBoard, PriorityIcon } from './KanbanBoard'
 import { cleanError } from './NewFeatureDialog'
 import { usePersisted } from './usePersisted'
+
+/** Workflow categories in the order the list shows them: what is moving first, what waits last. */
+const LIST_ORDER = ['started', 'unstarted', 'triage', 'backlog', 'completed', 'canceled']
+
+function groupByStateType(issues: LinearIssue[]): { type: string; issues: LinearIssue[] }[] {
+  const rank = (type: string) => (LIST_ORDER.indexOf(type) + 1 || LIST_ORDER.length + 1)
+  const types = [...new Set(issues.map((i) => i.stateType))].sort((a, b) => rank(a) - rank(b))
+  return types.map((type) => ({ type, issues: issues.filter((i) => i.stateType === type) }))
+}
+
+/** Two letters for an assignee's avatar; none for an issue nobody holds. */
+function initials(name: string | null): string {
+  if (!name) return ''
+  const words = name.trim().split(/\s+/)
+  return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0][0]).toUpperCase()
+}
 
 interface Props {
   /** `kanban` shows the issues as columns of cards, `linear` as a list to start agents from. */
@@ -185,9 +201,7 @@ export function LinearView({ mode, linear, projects, features, defaultProjectId,
   const openIssue = issues?.find((i) => i.id === openIssueId) ?? null
   const shown = (issues ?? []).filter((i) => matchesIssueFilter(i, stateFilter, text))
   const hasFeature = (issue: LinearIssue) => features.some((f) => f.linear?.issueId === issue.id)
-  const startable = shown.filter((i) => !hasFeature(i))
   const picked = (issues ?? []).filter((i) => selection.includes(i.id) && !hasFeature(i))
-  const allPicked = startable.length > 0 && startable.every((i) => selection.includes(i.id))
 
   const toggle = (id: string) => setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
 
@@ -325,35 +339,16 @@ export function LinearView({ mode, linear, projects, features, defaultProjectId,
           </button>
         </header>
 
-        <div className="linear-tools">
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.newFeature.filterIssues} />
+        <div className="linear-tools issues-toolbar">
+          <input
+            className="issues-search"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t.newFeature.filterIssues}
+            aria-label={t.newFeature.filterIssues}
+          />
           {issues && <IssueStateFilter issues={issues} selected={stateFilter} onChange={setStateFilter} />}
         </div>
-
-        {mode === 'linear' && startable.length > 0 && (
-          <div className="linear-bulk">
-            <label className="linear-check">
-              <input
-                type="checkbox"
-                checked={allPicked}
-                onChange={() =>
-                  setSelection((s) =>
-                    allPicked ? s.filter((id) => !startable.some((i) => i.id === id)) : [...new Set([...s, ...startable.map((i) => i.id)])]
-                  )
-                }
-              />
-              {t.linearView.selectAll}
-            </label>
-            {picked.length > 0 && (
-              <>
-                <span className="hint">{t.linearView.selected(picked.length)}</span>
-                <button className="primary" disabled={starting || !projects.length} onClick={() => void startSelected()}>
-                  {starting ? t.linearView.startingMany : t.linearView.startMany(picked.length)}
-                </button>
-              </>
-            )}
-          </div>
-        )}
 
         {error && <p className="form-error linear-error" role="alert">{error}</p>}
         {selectedProject && !reposFor(selectedId).length && projects.length > 1 && (
@@ -386,65 +381,118 @@ export function LinearView({ mode, linear, projects, features, defaultProjectId,
         )}
 
         {mode === 'linear' && (
-        <div className="linear-list">
-          {shown.map((issue) => {
-            const feature = features.find((f) => f.linear?.issueId === issue.id)
-            const repos = reposFor(issue.linearProjectId)
-            const states = teamStates[issue.teamId]
-            return (
-              <div
-                key={issue.id}
-                className="linear-row"
-                onContextMenu={(e) => {
-                  const { identifier, url, branchName } = issue
-                  void openContextMenu(e, { kind: 'issue', identifier, url, branchName })
-                }}
-                onClick={(e) => opensIssue(e.target as Element, String(window.getSelection() ?? '')) && setOpenIssueId(issue.id)}
-              >
-                <input
-                  type="checkbox"
-                  className="linear-check"
-                  aria-label={issue.identifier}
-                  disabled={!!feature || starting}
-                  checked={!feature && selection.includes(issue.id)}
-                  onChange={() => toggle(issue.id)}
-                />
-                <span className="issue-id">{issue.identifier}</span>
-                <span className="issue-title" title={issue.title}>
-                  {issue.title}
-                </span>
-                <span className="linear-assignee">{issue.assigneeName ?? t.linearView.unassigned}</span>
-                <select
-                  className="linear-state"
-                  value={issue.stateId}
-                  disabled={!states}
-                  onChange={(e) => void changeState(issue, e.target.value)}
-                >
-                  {(states ?? [{ id: issue.stateId, name: issue.stateName }]).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                {feature ? (
-                  <button className="linear-action" onClick={() => onOpenFeature(feature)}>
-                    {t.linearView.openFeature}
-                  </button>
-                ) : (
-                  <button
-                    className="linear-action primary"
-                    disabled={!projects.length}
-                    title={projects.length ? repos.map((r) => r.name).join(', ') || undefined : t.linearView.needProject}
-                    onClick={() => onStart(issue, repos)}
-                  >
-                    {t.linearView.startFeature}
-                  </button>
-                )}
+          <div className="linear-list">
+            {groupByStateType(shown).map((group) => {
+              const name = t.linearView.stateTypes[group.type] ?? group.type
+              const open = group.issues.filter((i) => !hasFeature(i))
+              const all = open.length > 0 && open.every((i) => selection.includes(i.id))
+              return (
+                <section key={group.type} className="linear-group" aria-label={name}>
+                  <header className="linear-group-bar">
+                    <input
+                      type="checkbox"
+                      className="linear-check"
+                      aria-label={t.linearView.selectGroup(name)}
+                      checked={all}
+                      disabled={!open.length || starting}
+                      onChange={() =>
+                        setSelection((sel) =>
+                          all ? sel.filter((id) => !open.some((i) => i.id === id)) : [...new Set([...sel, ...open.map((i) => i.id)])]
+                        )
+                      }
+                    />
+                    <span className={`dot ${STATE_TYPE_DOT[group.type] ?? ''} still`} aria-hidden="true" />
+                    <span className="linear-group-title">{name}</span>
+                    <span className="num">{group.issues.length}</span>
+                  </header>
+                  {group.issues.map((issue) => {
+                    const feature = features.find((f) => f.linear?.issueId === issue.id)
+                    const repos = reposFor(issue.linearProjectId)
+                    const states = teamStates[issue.teamId]
+                    const checked = !feature && selection.includes(issue.id)
+                    return (
+                      <div
+                        key={issue.id}
+                        className={`linear-row${checked ? ' checked' : ''}`}
+                        onContextMenu={(e) => {
+                          const { identifier, url, branchName } = issue
+                          void openContextMenu(e, { kind: 'issue', identifier, url, branchName })
+                        }}
+                        onClick={(e) => opensIssue(e.target as Element, String(window.getSelection() ?? '')) && setOpenIssueId(issue.id)}
+                      >
+                        <input
+                          type="checkbox"
+                          className="linear-check"
+                          aria-label={issue.identifier}
+                          disabled={!!feature || starting}
+                          checked={checked}
+                          onChange={() => toggle(issue.id)}
+                        />
+                        <span className="linear-priority" role="img" aria-label={t.linearView.priorities[issue.priority]} title={t.linearView.priorities[issue.priority]}>
+                          <PriorityIcon priority={issue.priority} />
+                        </span>
+                        <span className="issue-id">{issue.identifier}</span>
+                        <span className="issue-title" title={issue.title}>
+                          {issue.title}
+                        </span>
+                        <span
+                          className={`linear-avatar${issue.assigneeName ? '' : ' none'}`}
+                          title={issue.assigneeName ?? t.linearView.unassigned}
+                          aria-label={issue.assigneeName ?? t.linearView.unassigned}
+                        >
+                          {initials(issue.assigneeName)}
+                        </span>
+                        <select
+                          className="linear-state"
+                          aria-label={t.linearView.status}
+                          value={issue.stateId}
+                          disabled={!states}
+                          onChange={(e) => void changeState(issue, e.target.value)}
+                        >
+                          {(states ?? [{ id: issue.stateId, name: issue.stateName }]).map((st) => (
+                            <option key={st.id} value={st.id}>
+                              {st.name}
+                            </option>
+                          ))}
+                        </select>
+                        {feature ? (
+                          <button className="linear-action quiet" onClick={() => onOpenFeature(feature)}>
+                            {t.linearView.openFeature}
+                          </button>
+                        ) : (
+                          <button
+                            className="linear-action"
+                            disabled={!projects.length}
+                            title={projects.length ? repos.map((r) => r.name).join(', ') || undefined : t.linearView.needProject}
+                            onClick={() => onStart(issue, repos)}
+                          >
+                            {t.linearView.startFeature}
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })}
+                </section>
+              )
+            })}
+            {issues && !shown.length && (
+              <div className="issues-empty">
+                <p>{t.linearView.noIssues}</p>
               </div>
-            )
-          })}
-          {issues && !shown.length && <p className="hint linear-hint">{t.linearView.noIssues}</p>}
-        </div>
+            )}
+          </div>
+        )}
+
+        {mode === 'linear' && picked.length > 0 && (
+          <div className="linear-selection-bar" role="region" aria-label={t.linearView.selected(picked.length)}>
+            <span>{t.linearView.selected(picked.length)}</span>
+            <button type="button" className="quiet" onClick={() => setSelection([])}>
+              {t.linearView.clearSelection}
+            </button>
+            <button className="primary" disabled={starting || !projects.length} onClick={() => void startSelected()}>
+              {starting ? t.linearView.startingMany : t.linearView.startMany(picked.length)}
+            </button>
+          </div>
         )}
       </section>
 

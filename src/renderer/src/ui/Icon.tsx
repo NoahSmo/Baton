@@ -8,6 +8,7 @@ const PATHS = {
   'arrow-down': 'M8 3v10M4 9l4 4 4-4',
   search: 'M7 12.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM11 11l3.5 3.5',
   kanban: 'M2.5 3h3v10h-3zM6.5 3h3v6h-3zM10.5 3h3v8h-3z',
+  issues: 'M2.5 9h3l1 2h3l1-2h3M4 3.5h8l1.5 5.5v4.5h-11V9z',
   linear: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM4.5 8h7M8 4.5v7',
   chat: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z',
   terminal: 'M2.5 3.5h11v9h-11zM5 6.5l2 1.5-2 1.5M8.5 10h2.5',
