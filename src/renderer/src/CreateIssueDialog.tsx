@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import type { LinearIssue, LinearProject, LinearTeam } from '../../shared/types'
+import { allTeams } from '../../shared/linear'
+import type { LinearIssue, LinearProject } from '../../shared/types'
 import { useT } from './i18n'
 import { cleanError } from './NewFeatureDialog'
 import { DialogClose } from './DialogClose'
@@ -10,13 +11,6 @@ interface Props {
   initialProjectId: string | null
   onClose(): void
   onCreated(issue: LinearIssue): void
-}
-
-/** Teams an issue outside any project can go in: every team the workspace's projects belong to. */
-function allTeams(projects: readonly LinearProject[]): LinearTeam[] {
-  const teams = new Map<string, LinearTeam>()
-  for (const p of projects) for (const team of p.teams) teams.set(team.id, team)
-  return [...teams.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** Creates a Linear issue from the Linear tab, assigned to the connected user. */
