@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { sentryPrompt } from '../../shared/sentry'
+import { allTeams } from '../../shared/linear'
 import { DEFAULT_AGENT_MODEL, type Feature, type LinearProject, type LinearStatus, type Project, type SentryIssue } from '../../shared/types'
 import { useT } from './i18n'
 import { cleanError } from './NewFeatureDialog'
+
+const NO_PROJECT = 'none'
 
 interface Props {
   issue: SentryIssue
@@ -35,8 +38,10 @@ export function SentryLaunch({ issue, linear, projects, defaultProjectId, onLaun
   // Only the Linear projects the repository serves can take its issues.
   const links = new Set((repo?.linearProjects ?? []).map((l) => l.id))
   const candidates = linearProjects.filter((p) => links.has(p.id))
-  const linearProject = candidates.find((p) => p.id === linearProjectId) ?? candidates[0]
-  const team = linearProject?.teams.find((tm) => tm.id === teamId) ?? linearProject?.teams[0]
+  // An issue may be filed in a team only, which is all a repository linked to no project has.
+  const linearProject = linearProjectId === NO_PROJECT ? undefined : (candidates.find((p) => p.id === linearProjectId) ?? candidates[0])
+  const teams = linearProject ? linearProject.teams : allTeams(linearProjects)
+  const team = teams.find((tm) => tm.id === teamId) ?? teams[0]
   const fileInLinear = withLinear && Boolean(team)
 
   async function launch() {
@@ -87,14 +92,15 @@ export function SentryLaunch({ issue, linear, projects, defaultProjectId, onLaun
                 type="checkbox"
                 className="switch"
                 role="switch"
-                checked={withLinear && candidates.length > 0}
-                disabled={!candidates.length}
+                checked={withLinear && Boolean(team)}
+                disabled={!team}
                 onChange={(e) => setWithLinear(e.target.checked)}
               />
             </label>
-            {!candidates.length && <p className="hint">{t.sentry.linearNone}</p>}
-            {withLinear && candidates.length > 1 && (
-              <select aria-label={t.sentry.linearProject} value={linearProject?.id} onChange={(e) => setLinearProjectId(e.target.value)}>
+            {!team && <p className="hint">{t.sentry.linearNone}</p>}
+            {withLinear && candidates.length > 0 && (
+              <select aria-label={t.sentry.linearProject} value={linearProject?.id ?? NO_PROJECT} onChange={(e) => setLinearProjectId(e.target.value)}>
+                <option value={NO_PROJECT}>{t.linearView.newIssueNoProject}</option>
                 {candidates.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -102,9 +108,9 @@ export function SentryLaunch({ issue, linear, projects, defaultProjectId, onLaun
                 ))}
               </select>
             )}
-            {withLinear && (linearProject?.teams.length ?? 0) > 1 && (
+            {withLinear && teams.length > 1 && (
               <select aria-label={t.sentry.linearTeam} value={team?.id} onChange={(e) => setTeamId(e.target.value)}>
-                {linearProject?.teams.map((tm) => (
+                {teams.map((tm) => (
                   <option key={tm.id} value={tm.id}>
                     {tm.name}
                   </option>

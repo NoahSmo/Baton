@@ -1,4 +1,11 @@
-import type { LinearIssue, LinearLabel, LinearProject, LinearProjectLink, Project } from './types'
+import type { LinearIssue, LinearLabel, LinearProject, LinearProjectLink, LinearTeam, Project } from './types'
+
+/** Teams an issue outside any project can go in: every team the workspace's projects belong to. */
+export function allTeams(projects: readonly LinearProject[]): LinearTeam[] {
+  const teams = new Map<string, LinearTeam>()
+  for (const p of projects) for (const team of p.teams) teams.set(team.id, team)
+  return [...teams.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
 
 /** First message sent to the agent for a feature created from an issue. */
 export function issuePrompt(issue: LinearIssue): string {

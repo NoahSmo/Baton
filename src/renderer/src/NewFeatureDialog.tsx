@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { issuePrompt, projectNames } from '../../shared/linear'
+import { allTeams, issuePrompt, projectNames } from '../../shared/linear'
 import {
   DEFAULT_AGENT_MODEL,
   PERMISSION_MODES,
@@ -81,15 +81,15 @@ export function NewFeatureDialog({
     }
   }, [linearConnected, linkKey])
 
-  // The Linear projects the repository serves are where a new issue can go.
+  // A new issue goes in one of the Linear projects the repository serves, or in none.
   useEffect(() => {
-    if (!linearConnected || !hasLinks) return
+    if (!linearConnected) return
     let stale = false
     window.api.linearProjects().then(
       (list) => {
         if (stale) return
+        setLinearProjects(list)
         const matching = list.filter((p) => links.some((l) => l.id === p.id))
-        setLinearProjects(matching)
         setNewProjectId((current) => (matching.some((p) => p.id === current) ? current : (matching[0]?.id ?? '')))
       },
       () => !stale && setLinearProjects([])
@@ -99,11 +99,13 @@ export function NewFeatureDialog({
     }
   }, [linearConnected, linkKey])
 
-  const newProject = linearProjects.find((p) => p.id === newProjectId)
-  const newTeam = newProject?.teams.find((tm) => tm.id === newTeamId) ?? newProject?.teams[0]
+  const linkedProjects = linearProjects.filter((p) => links.some((l) => l.id === p.id))
+  const newProject = linkedProjects.find((p) => p.id === newProjectId)
+  const newTeams = newProject ? newProject.teams : allTeams(linearProjects)
+  const newTeam = newTeams.find((tm) => tm.id === newTeamId) ?? newTeams[0]
 
   async function createIssue() {
-    if (!newProject || !newTeam || !title.trim() || creatingIssue) return
+    if (!newTeam || !title.trim() || creatingIssue) return
     setCreatingIssue(true)
     setError('')
     try {
@@ -111,7 +113,7 @@ export function NewFeatureDialog({
         title: title.trim(),
         description: prompt.trim(),
         teamId: newTeam.id,
-        projectId: newProject.id
+        ...(newProject ? { projectId: newProject.id } : {})
       })
       setIssue(created)
       setTitle(`${created.identifier} ${created.title}`)
@@ -215,29 +217,30 @@ export function NewFeatureDialog({
                 </div>
               </>
             )}
-            {!issue && hasLinks && newProject && (
+            {!issue && linearConnected && linearProjects.length > 0 && (
               <div className="issue-create">
                 <p className="hint">{t.newFeature.newIssue}</p>
-                {linearProjects.length > 1 && (
+                {linkedProjects.length > 0 && (
                   <select
                     aria-label={t.newFeature.newIssueProject}
-                    value={newProject.id}
+                    value={newProject?.id ?? ''}
                     onChange={(e) => setNewProjectId(e.target.value)}
                   >
-                    {linearProjects.map((p) => (
+                    <option value="">{t.linearView.newIssueNoProject}</option>
+                    {linkedProjects.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
                       </option>
                     ))}
                   </select>
                 )}
-                {newProject.teams.length > 1 && (
+                {newTeams.length > 1 && (
                   <select
                     aria-label={t.newFeature.newIssueTeam}
                     value={newTeam?.id}
                     onChange={(e) => setNewTeamId(e.target.value)}
                   >
-                    {newProject.teams.map((tm) => (
+                    {newTeams.map((tm) => (
                       <option key={tm.id} value={tm.id}>
                         {tm.name}
                       </option>
