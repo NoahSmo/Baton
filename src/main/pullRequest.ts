@@ -46,10 +46,12 @@ function explain(err: unknown): Error {
 }
 
 /** The CLI that talks to the host of origin: `glab` for GitLab, `gh` otherwise. */
-// ponytail: GitLab is spotted by "gitlab" in the URL; a self-hosted GitLab named otherwise is taken for GitHub.
+// ponytail: GitLab is spotted by "gitlab" in the host name; a self-hosted GitLab named otherwise is taken for GitHub.
 export async function provider(root: string): Promise<Cli> {
   const url = await git(root, 'remote', 'get-url', 'origin').catch(() => '')
-  return /gitlab/i.test(url) ? 'glab' : 'gh'
+  // https://host/path, ssh://git@host/path and git@host:path alike; only the host counts, not the path.
+  const host = url.match(/^[a-z+]+:\/\/(?:[^@/]*@)?([^/:]+)/i)?.[1] ?? url.match(/^[^@/]+@([^:]+):/)?.[1] ?? ''
+  return /gitlab/i.test(host) ? 'glab' : 'gh'
 }
 
 export async function pullRequestSupport(root: string): Promise<PullRequestSupport> {
@@ -175,7 +177,10 @@ export async function pullRequestStatus(root: string, branch: string): Promise<P
       cli === 'gh'
         ? await exec('gh', ['pr', 'view', branch, '--json', 'number,url,state,isDraft,mergeable,reviewDecision,statusCheckRollup'], { cwd: root, timeout: 30_000 })
         : await exec('glab', ['mr', 'view', branch, '--output', 'json'], { cwd: root, timeout: 30_000 })
-    return (cli === 'gh' ? parseStatus : parseGitlabStatus)(JSON.parse(stdout))
+    const raw = JSON.parse(stdout)
+    // glab reads a bare number as an MR id, not a branch: refuse an answer about another branch.
+    if (cli === 'glab' && raw?.source_branch !== branch) return null
+    return (cli === 'gh' ? parseStatus : parseGitlabStatus)(raw)
   } catch {
     return null
   }
@@ -186,7 +191,12 @@ export async function mergePullRequest(root: string, branch: string, method: Mer
   const cli = await provider(root)
   try {
     if (cli === 'gh') await exec('gh', ['pr', 'merge', branch, `--${method}`], { cwd: root, timeout: 60_000 })
-    else await exec('glab', ['mr', 'merge', branch, '--yes', ...(method === 'merge' ? [] : [`--${method}`])], { cwd: root, timeout: 60_000 })
+    else {
+      // Merge by the id of the MR checked against the branch, never by the bare branch name.
+      const mr = await pullRequestStatus(root, branch)
+      if (!mr) throw new Error(`No merge request found for ${branch}`)
+      await exec('glab', ['mr', 'merge', String(mr.number), '--yes', ...(method === 'merge' ? [] : [`--${method}`])], { cwd: root, timeout: 60_000 })
+    }
   } catch (err) {
     throw explain(err)
   }
