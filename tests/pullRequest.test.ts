@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseStatus } from '../src/main/pullRequest'
+import { parseGitlabStatus, parseStatus } from '../src/main/pullRequest'
 
 const base = { number: 7, url: 'https://github.com/o/r/pull/7', state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', reviewDecision: 'APPROVED' }
 
@@ -36,5 +36,31 @@ describe('parseStatus', () => {
   it('refuses what is not a pull request', () => {
     expect(parseStatus(null)).toBeNull()
     expect(parseStatus({ state: 'OPEN' })).toBeNull()
+  })
+})
+
+describe('parseGitlabStatus', () => {
+  const mr = { iid: 3, web_url: 'https://gitlab.com/o/r/-/merge_requests/3', state: 'opened', draft: false, detailed_merge_status: 'mergeable', head_pipeline: { status: 'success' } }
+
+  it('reads state, mergeability and pipeline', () => {
+    expect(parseGitlabStatus(mr)).toEqual({
+      number: 3,
+      url: mr.web_url,
+      state: 'open',
+      draft: false,
+      mergeable: true,
+      review: null,
+      checks: { passed: 1, failed: 0, pending: 0 }
+    })
+  })
+
+  it('maps conflicts, approvals and merged state', () => {
+    expect(parseGitlabStatus({ ...mr, detailed_merge_status: 'conflict', head_pipeline: { status: 'failed' } })).toMatchObject({ mergeable: false, checks: { failed: 1 } })
+    expect(parseGitlabStatus({ ...mr, detailed_merge_status: 'not_approved', head_pipeline: null })).toMatchObject({ review: 'required', checks: { passed: 0, failed: 0, pending: 0 } })
+    expect(parseGitlabStatus({ ...mr, state: 'merged' })).toMatchObject({ state: 'merged' })
+  })
+
+  it('refuses what is not a merge request', () => {
+    expect(parseGitlabStatus(null)).toBeNull()
   })
 })

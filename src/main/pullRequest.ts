@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import type { MergeMethod, PullRequestDraft, PullRequestStatus, PullRequestSupport } from '../shared/types'
+import type { Cli, MergeMethod, PullRequestDraft, PullRequestStatus, PullRequestSupport } from '../shared/types'
 import { askClaude } from './ask'
 import { clip } from './commitMessage'
 import { git, gitRaw } from './worktree'
@@ -45,18 +45,26 @@ function explain(err: unknown): Error {
   return stderr ? new Error(stderr) : err instanceof Error ? err : new Error(String(err))
 }
 
-export async function pullRequestSupport(): Promise<PullRequestSupport> {
+/** The CLI that talks to the host of origin: `glab` for GitLab, `gh` otherwise. */
+// ponytail: GitLab is spotted by "gitlab" in the URL; a self-hosted GitLab named otherwise is taken for GitHub.
+export async function provider(root: string): Promise<Cli> {
+  const url = await git(root, 'remote', 'get-url', 'origin').catch(() => '')
+  return /gitlab/i.test(url) ? 'glab' : 'gh'
+}
+
+export async function pullRequestSupport(root: string): Promise<PullRequestSupport> {
+  const cli = await provider(root)
   try {
-    await exec('gh', ['--version'])
+    await exec(cli, ['--version'])
   } catch {
-    return { ok: false, reason: 'missing' }
+    return { ok: false, cli, reason: 'missing' }
   }
   try {
-    await exec('gh', ['auth', 'status'])
+    await exec(cli, ['auth', 'status'])
   } catch {
-    return { ok: false, reason: 'signed-out' }
+    return { ok: false, cli, reason: 'signed-out' }
   }
-  return { ok: true }
+  return { ok: true, cli }
 }
 
 /** Branch a pull request targets: the remote's default branch, a usual trunk otherwise. */
@@ -82,22 +90,31 @@ export async function draftPullRequest(root: string, abort: AbortController): Pr
   return parseDraft(answer, base)
 }
 
+/** The last URL a command printed. */
+const lastUrl = (text: string) => text.match(/https?:\/\/\S+/g)?.pop()
+
 /** Opens the pull request of the checked out branch, which must be pushed already. Resolves with its URL. */
 export async function createPullRequest(root: string, branch: string, draft: PullRequestDraft): Promise<string> {
   if (!draft.title.trim()) throw new Error('A pull request needs a title')
+  const cli = await provider(root)
+  const title = draft.title.trim()
+  const args =
+    cli === 'gh'
+      ? ['pr', 'create', '--base', draft.base, '--head', branch, '--title', title, '--body', draft.body]
+      : ['mr', 'create', '--target-branch', draft.base, '--source-branch', branch, '--title', title, '--description', draft.body, '--yes']
   try {
-    const { stdout } = await exec(
-      'gh',
-      ['pr', 'create', '--base', draft.base, '--head', branch, '--title', draft.title.trim(), '--body', draft.body],
-      { cwd: root, timeout: 60_000 }
-    )
-    const url = stdout.match(/https?:\/\/\S+/g)?.pop()
-    if (!url) throw new Error(stdout.trim() || 'gh did not say where the pull request is')
+    const { stdout } = await exec(cli, args, { cwd: root, timeout: 60_000 })
+    const url = lastUrl(stdout)
+    if (!url) throw new Error(stdout.trim() || `${cli} did not say where the pull request is`)
     return url
   } catch (err) {
-    // gh refuses a second pull request for a branch, but says where the first one is.
-    const existing = ((err as { stderr?: string }).stderr ?? '').match(/https?:\/\/\S+\/pull\/\d+/)?.[0]
+    // A second pull request for a branch is refused; gh says where the first one is, glab does not.
+    const existing = ((err as { stderr?: string }).stderr ?? '').match(/https?:\/\/\S+\/(?:pull|merge_requests)\/\d+/)?.[0]
     if (existing) return existing
+    if (cli === 'glab' && /already exists/i.test((err as { stderr?: string }).stderr ?? '')) {
+      const found = (await pullRequestStatus(root, branch))?.url
+      if (found) return found
+    }
     throw explain(err)
   }
 }
@@ -127,24 +144,49 @@ export function parseStatus(raw: unknown): PullRequestStatus | null {
   }
 }
 
-/** The pull request of a branch; null when there is none, or `gh` cannot say. */
+/** What `glab mr view --output json` said, reduced like {@link parseStatus}. */
+export function parseGitlabStatus(raw: unknown): PullRequestStatus | null {
+  const mr = (raw ?? {}) as Record<string, unknown>
+  if (typeof mr.iid !== 'number' || typeof mr.web_url !== 'string') return null
+  const checks = { passed: 0, failed: 0, pending: 0 }
+  const pipeline = (mr.head_pipeline as { status?: string } | null | undefined)?.status
+  if (pipeline) {
+    if (['success', 'skipped'].includes(pipeline)) checks.passed++
+    else if (['failed', 'canceled', 'canceling'].includes(pipeline)) checks.failed++
+    else checks.pending++
+  }
+  const detail = String(mr.detailed_merge_status ?? '')
+  return {
+    number: mr.iid,
+    url: mr.web_url,
+    state: mr.state === 'merged' ? 'merged' : mr.state === 'closed' ? 'closed' : 'open',
+    draft: mr.draft === true,
+    mergeable: mr.has_conflicts === true || detail === 'conflict' ? false : detail === 'mergeable' ? true : null,
+    review: detail === 'not_approved' ? 'required' : null,
+    checks
+  }
+}
+
+/** The pull request of a branch; null when there is none, or the CLI cannot say. */
 export async function pullRequestStatus(root: string, branch: string): Promise<PullRequestStatus | null> {
+  const cli = await provider(root)
   try {
-    const { stdout } = await exec(
-      'gh',
-      ['pr', 'view', branch, '--json', 'number,url,state,isDraft,mergeable,reviewDecision,statusCheckRollup'],
-      { cwd: root, timeout: 30_000 }
-    )
-    return parseStatus(JSON.parse(stdout))
+    const { stdout } =
+      cli === 'gh'
+        ? await exec('gh', ['pr', 'view', branch, '--json', 'number,url,state,isDraft,mergeable,reviewDecision,statusCheckRollup'], { cwd: root, timeout: 30_000 })
+        : await exec('glab', ['mr', 'view', branch, '--output', 'json'], { cwd: root, timeout: 30_000 })
+    return (cli === 'gh' ? parseStatus : parseGitlabStatus)(JSON.parse(stdout))
   } catch {
     return null
   }
 }
 
-/** Merges the pull request of a branch on GitHub. The local branch and worktree are left alone. */
+/** Merges the pull request of a branch on its host. The local branch and worktree are left alone. */
 export async function mergePullRequest(root: string, branch: string, method: MergeMethod): Promise<void> {
+  const cli = await provider(root)
   try {
-    await exec('gh', ['pr', 'merge', branch, `--${method}`], { cwd: root, timeout: 60_000 })
+    if (cli === 'gh') await exec('gh', ['pr', 'merge', branch, `--${method}`], { cwd: root, timeout: 60_000 })
+    else await exec('glab', ['mr', 'merge', branch, '--yes', ...(method === 'merge' ? [] : [`--${method}`])], { cwd: root, timeout: 60_000 })
   } catch (err) {
     throw explain(err)
   }

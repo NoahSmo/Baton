@@ -384,15 +384,19 @@ export interface HandoffDraft {
 }
 
 /** Whether the tools pull requests need are there. */
+export type Cli = 'gh' | 'glab'
+
 export interface PullRequestSupport {
   ok: boolean
-  /** Why not: 'missing' (no gh) or 'signed-out'. */
+  /** The CLI the remote needs: `gh` for GitHub, `glab` for GitLab. */
+  cli: Cli
+  /** Why not: 'missing' (CLI not installed) or 'signed-out'. */
   reason?: 'missing' | 'signed-out'
 }
 
 export type MergeMethod = 'squash' | 'merge' | 'rebase'
 
-/** Where a feature's pull request stands on GitHub. */
+/** Where a feature's pull request (or merge request) stands. */
 export interface PullRequestStatus {
   number: number
   url: string
@@ -1036,8 +1040,8 @@ export interface Api {
   /** Has Claude word the commit of the given changes. */
   gitDraftCommit(featureId: string, paths: string[]): Promise<string>
   cancelGitDraftCommit(featureId: string): void
-  /** Whether `gh` is installed and signed in. */
-  prSupport(): Promise<PullRequestSupport>
+  /** Whether the CLI of the feature's remote (`gh` or `glab`) is installed and signed in. */
+  prSupport(featureId: string): Promise<PullRequestSupport>
   /** Has Claude word the pull request of the branch. */
   draftPullRequest(featureId: string): Promise<PullRequestDraft>
   cancelDraftPullRequest(featureId: string): void

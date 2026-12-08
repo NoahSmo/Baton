@@ -43,12 +43,12 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
     }
   }
 
-  /** Checks gh is there before a dialog that would only end in an error. */
+  /** Checks the CLI is there before a dialog that would only end in an error. */
   async function startPr() {
     setError(null)
-    const support = await window.api.prSupport()
+    const support = await window.api.prSupport(feature.id)
     if (support.ok) setOpeningPr(true)
-    else setError(support.reason === 'missing' ? t.pr.missing : t.pr.signedOut)
+    else setError(support.reason === 'missing' ? t.pr.missing(support.cli) : t.pr.signedOut(support.cli))
   }
 
   const canPull = Boolean(git.upstream) && !running
