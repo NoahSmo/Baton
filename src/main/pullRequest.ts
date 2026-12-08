@@ -197,10 +197,12 @@ export async function mergePullRequest(root: string, branch: string, method: Mer
   try {
     if (cli === 'gh') await exec('gh', ['pr', 'merge', branch, `--${method}`], { cwd: root, timeout: 60_000 })
     else {
-      // Merge by the id of an open MR checked against the branch; --sha fails the merge if its head moved since.
+      // Merge by the id of an open MR whose head is this worktree's HEAD; --sha fails the merge if it moves meanwhile.
       const mr = await glabView(root, branch)
       if (!mr || mr.state !== 'opened') throw new Error(`No open merge request found for ${branch}`)
-      const args = ['mr', 'merge', String(mr.iid), '--yes', '--sha', String(mr.sha), ...(method === 'merge' ? [] : [`--${method}`])]
+      const head = await git(root, 'rev-parse', 'HEAD')
+      if (mr.sha !== head) throw new Error(`The merge request of ${branch} is not at the commit checked out here: push or pull first`)
+      const args = ['mr', 'merge', String(mr.iid), '--yes', '--sha', head, ...(method === 'merge' ? [] : [`--${method}`])]
       await exec('glab', args, { cwd: root, timeout: 60_000 })
     }
   } catch (err) {
