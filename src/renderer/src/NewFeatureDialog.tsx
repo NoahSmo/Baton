@@ -217,43 +217,44 @@ export function NewFeatureDialog({
                 </div>
               </>
             )}
-            {!issue && linearConnected && linearProjects.length > 0 && (
-              <div className="issue-create">
-                <p className="hint">{t.newFeature.newIssue}</p>
-                {linkedProjects.length > 0 && (
-                  <select
-                    aria-label={t.newFeature.newIssueProject}
-                    value={newProject?.id ?? ''}
-                    onChange={(e) => setNewProjectId(e.target.value)}
-                  >
-                    <option value="">{t.linearView.newIssueNoProject}</option>
-                    {linkedProjects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {newTeams.length > 1 && (
-                  <select
-                    aria-label={t.newFeature.newIssueTeam}
-                    value={newTeam?.id}
-                    onChange={(e) => setNewTeamId(e.target.value)}
-                  >
-                    {newTeams.map((tm) => (
-                      <option key={tm.id} value={tm.id}>
-                        {tm.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {!newTeam && <p className="hint">{t.newFeature.newIssueNoTeam}</p>}
-                <button type="button" disabled={!title.trim() || !newTeam || creatingIssue} onClick={createIssue}>
-                  {creatingIssue ? t.newFeature.newIssueCreating : t.newFeature.newIssueCreate}
-                </button>
-              </div>
-            )}
           </>
+        )}
+
+        {linearConnected && !issue && linearProjects.length > 0 && (
+          <div className="issue-create">
+            <p className="hint">{t.newFeature.newIssue}</p>
+            {linkedProjects.length > 0 && (
+              <select
+                aria-label={t.newFeature.newIssueProject}
+                value={newProject?.id ?? ''}
+                onChange={(e) => setNewProjectId(e.target.value)}
+              >
+                <option value="">{t.linearView.newIssueNoProject}</option>
+                {linkedProjects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {newTeams.length > 1 && (
+              <select
+                aria-label={t.newFeature.newIssueTeam}
+                value={newTeam?.id}
+                onChange={(e) => setNewTeamId(e.target.value)}
+              >
+                {newTeams.map((tm) => (
+                  <option key={tm.id} value={tm.id}>
+                    {tm.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {!newTeam && <p className="hint">{t.newFeature.newIssueNoTeam}</p>}
+            <button type="button" disabled={!title.trim() || !newTeam || creatingIssue} onClick={createIssue}>
+              {creatingIssue ? t.newFeature.newIssueCreating : t.newFeature.newIssueCreate}
+            </button>
+          </div>
         )}
 
         <label htmlFor="nf-title">{t.newFeature.titleLabel}</label>
