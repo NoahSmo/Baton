@@ -963,7 +963,7 @@ function registerIpc(): void {
     send('git:changed', id)
     return true
   })
-  ipcMain.handle('pr:support', () => pullRequestSupport())
+  ipcMain.handle('pr:support', (_e, id: string) => pullRequestSupport(manager.featureRoot(id)))
   ipcMain.handle('pr:draft', (_e, id: string) =>
     cancellable(draftingPrs, id, (abort) => draftPullRequest(manager.featureRoot(id), abort))
   )

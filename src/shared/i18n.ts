@@ -944,8 +944,8 @@ const en = {
     draftFailed: 'Could not write the pull request.',
     creating: 'Creating…',
     submit: 'Create pull request',
-    missing: 'The GitHub CLI (gh) is not installed.',
-    signedOut: 'Sign in with “gh auth login” first.'
+    missing: (cli: string) => `The ${cli === 'gh' ? 'GitHub' : 'GitLab'} CLI (${cli}) is not installed.`,
+    signedOut: (cli: string) => `Sign in with “${cli} auth login” first.`
   },
 
   handoff: {
@@ -1886,8 +1886,8 @@ const fr: Dict = {
     draftFailed: 'Impossible de rédiger la pull request.',
     creating: 'Création…',
     submit: 'Créer la pull request',
-    missing: "La CLI GitHub (gh) n'est pas installée.",
-    signedOut: "Connecte-toi d'abord avec « gh auth login »."
+    missing: (cli: string) => `La CLI ${cli === 'gh' ? 'GitHub' : 'GitLab'} (${cli}) n'est pas installée.`,
+    signedOut: (cli: string) => `Connecte-toi d'abord avec « ${cli} auth login ».`
   },
 
   handoff: {
