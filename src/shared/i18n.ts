@@ -944,6 +944,9 @@ const en = {
     draftFailed: 'Could not write the pull request.',
     creating: 'Creating…',
     submit: 'Create pull request',
+    ship: 'Ship',
+    shipHint: 'Commit everything, push and open the pull request, all worded by Claude',
+    shipping: { commit: 'Committing…', push: 'Pushing…', pr: 'Opening PR…' },
     missing: (cli: string) => `The ${cli === 'gh' ? 'GitHub' : 'GitLab'} CLI (${cli}) is not installed.`,
     signedOut: (cli: string) => `Sign in with “${cli} auth login” first.`
   },
@@ -1886,6 +1889,9 @@ const fr: Dict = {
     draftFailed: 'Impossible de rédiger la pull request.',
     creating: 'Création…',
     submit: 'Créer la pull request',
+    ship: 'Ship',
+    shipHint: 'Commit de tout, push et ouverture de la pull request, rédigés par Claude',
+    shipping: { commit: 'Commit…', push: 'Push…', pr: 'Ouverture PR…' },
     missing: (cli: string) => `La CLI ${cli === 'gh' ? 'GitHub' : 'GitLab'} (${cli}) n'est pas installée.`,
     signedOut: (cli: string) => `Connecte-toi d'abord avec « ${cli} auth login ».`
   },
