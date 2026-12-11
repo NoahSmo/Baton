@@ -17,7 +17,8 @@ interface Props {
 /** Pull, push and commit of the feature's worktree, as buttons next to its branch. */
 export function GitActions({ feature, git, variant = 'inline' }: Props) {
   const t = useT()
-  const [running, setRunning] = useState<'pull' | 'push' | null>(null)
+  const [running, setRunning] = useState<'pull' | 'push' | 'ship' | null>(null)
+  const [shipStep, setShipStep] = useState<'commit' | 'push' | 'pr'>('commit')
   const [error, setError] = useState<string | null>(null)
   const [committing, setCommitting] = useState(false)
   const [openingPr, setOpeningPr] = useState(false)
@@ -49,6 +50,40 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
     const support = await window.api.prSupport(feature.id)
     if (support.ok) setOpeningPr(true)
     else setError(support.reason === 'missing' ? t.pr.missing(support.cli) : t.pr.signedOut(support.cli))
+  }
+
+  /** Commit of every change, push and pull request in one go, each worded by Claude without a dialog. */
+  async function ship() {
+    setRunning('ship')
+    setError(null)
+    try {
+      if (!feature.prUrl) {
+        const support = await window.api.prSupport(feature.id)
+        if (!support.ok) throw new Error(support.reason === 'missing' ? t.pr.missing(support.cli) : t.pr.signedOut(support.cli))
+      }
+      const paths = git!.changes.map((c) => c.path)
+      if (paths.length) {
+        setShipStep('commit')
+        const message = await window.api.gitDraftCommit(feature.id, paths)
+        if (!message) throw new Error(t.git.draftFailed)
+        await window.api.gitCommit(feature.id, message, paths)
+      }
+      setShipStep('push')
+      // Same rule as the push button: conflicts are resolved in their dialog, then Ship again.
+      const found = await window.api.gitCheckConflicts(feature.id)
+      if (found) return setConflicts(found)
+      await window.api.gitPush(feature.id)
+      if (!feature.prUrl) {
+        setShipStep('pr')
+        const draft = await window.api.draftPullRequest(feature.id)
+        if (!draft.title) throw new Error(t.pr.draftFailed)
+        await window.api.createPullRequest(feature.id, draft)
+      }
+    } catch (err) {
+      setError(cleanError(err))
+    } finally {
+      setRunning(null)
+    }
   }
 
   const canPull = Boolean(git.upstream) && !running
@@ -86,6 +121,14 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
             {t.pr.create}
           </button>
         )}
+        <button
+          className="git-action"
+          disabled={Boolean(running) || (!git.changes.length && !canPush && Boolean(feature.prUrl))}
+          title={t.pr.shipHint}
+          onClick={() => void ship()}
+        >
+          {running === 'ship' ? t.pr.shipping[shipStep] : `⇪ ${t.pr.ship}`}
+        </button>
       </span>
       )}
       {error && (
