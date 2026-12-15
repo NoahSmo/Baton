@@ -8,6 +8,7 @@ import type { Dict } from '../shared/i18n'
 import { needsAttention, nextStatus, slugify } from '../shared/status'
 import type { SlashCommandInfo } from '../shared/slashCommands'
 import {
+  DEFAULT_AGENT_EFFORT,
   DEFAULT_AGENT_MODEL,
   DEFAULT_QA,
   type AgentEffort,
@@ -270,6 +271,7 @@ export class Manager {
       worktrees: isGit && input.worktrees,
       pullBranch: isGit ? (input.pullBranch ?? null) : null,
       accountIds: input.accountIds ?? [],
+      connectors: input.connectors ?? true,
       qa: DEFAULT_QA
     }
     this.store.insertProject(project)
@@ -288,7 +290,8 @@ export class Manager {
       linearLabels: [],
       worktrees: patch.worktrees && (await repoState(project.path)).isGit,
       pullBranch: patch.pullBranch ?? null,
-      accountIds: patch.accountIds ?? []
+      accountIds: patch.accountIds ?? [],
+      connectors: patch.connectors ?? project.connectors
     }
     this.store.updateProject(updated)
     // A Linear project has one main repository: the others lose the flag.
@@ -546,7 +549,7 @@ export class Manager {
       status: 'idle',
       permissionMode: input.permissionMode,
       agentModel: input.agentModel ?? DEFAULT_AGENT_MODEL,
-      agentEffort: input.agentEffort ?? null,
+      agentEffort: input.agentEffort === undefined ? DEFAULT_AGENT_EFFORT : input.agentEffort,
       accountId: null,
       sessionId: null,
       model: null,
@@ -694,28 +697,33 @@ export class Manager {
     return max <= 0 || this.store.listFeatures().filter(isActive).length < max
   }
 
-  private dispatch(feature: Feature, messages: PendingMessage[]): void {
+  /** `switched`: the conversation was just copied to another account, whose prompt cache has none of it. */
+  private dispatch(feature: Feature, messages: PendingMessage[], switched = false): void {
     let current = feature
     let resumed = true
     // A turn in progress stays on its account; a new one takes the best account that is free.
     if (!isActive(feature)) {
       const account = this.pickAccount(feature) ?? feature.accountId ?? accountKeys()[0]
-      if (account !== feature.accountId) ({ feature: current, resumed } = this.moveToAccount(feature, account))
+      if (account !== feature.accountId) {
+        ;({ feature: current, resumed } = this.moveToAccount(feature, account))
+        switched = resumed && configDirOf(feature.accountId) !== configDirOf(account)
+      }
     }
     this.inflight.set(feature.id, [...(this.inflight.get(feature.id) ?? []), ...messages])
     if (!resumed) messages = this.withContext(current, messages)
     const session = this.sessionFor(current)
-    messages.forEach((m, i) => session.send(m.text, m.images, i === 0 && this.isCold(feature, m.idleSince)))
+    const compactFirst = (m: PendingMessage) => this.isBig(current) && (switched || this.isCold(m.idleSince))
+    messages.forEach((m, i) => session.send(m.text, m.images, i === 0 && compactFirst(m)))
   }
 
-  /** Whether the agent's prompt cache has expired on a conversation big enough to be worth summarising first. */
-  private isCold(feature: Feature, idleSince: number | null): boolean {
-    return (
-      Boolean(feature.sessionId) &&
-      feature.contextTokens >= COMPACT_MIN_TOKENS &&
-      idleSince !== null &&
-      Date.now() - idleSince >= CACHE_TTL_MS
-    )
+  /** A conversation big enough to be worth summarising before it is sent again uncached. */
+  private isBig(feature: Feature): boolean {
+    return Boolean(feature.sessionId) && feature.contextTokens >= COMPACT_MIN_TOKENS
+  }
+
+  /** Whether the agent's prompt cache has expired since it went quiet. */
+  private isCold(idleSince: number | null): boolean {
+    return idleSince !== null && Date.now() - idleSince >= CACHE_TTL_MS
   }
 
   private async startLinearIssue(feature: Feature): Promise<void> {
@@ -921,6 +929,7 @@ export class Manager {
         effort: feature.agentEffort,
         sessionId: feature.sessionId,
         account: feature.accountId,
+        connectors: this.store.getProject(feature.projectId)?.connectors ?? true,
         emit: (out) => !this.retired.has(session!) && this.onAgentOutput(feature.id, out)
       })
       this.sessions.set(feature.id, session)
@@ -1082,7 +1091,7 @@ export class Manager {
     this.inflight.delete(featureId)
     if (!feature || !messages?.length) return
     const { feature: moved, resumed } = this.moveToAccount(feature, to)
-    this.dispatch(moved, resumed ? messages : this.withContext(moved, messages))
+    this.dispatch(moved, resumed ? messages : this.withContext(moved, messages), resumed && configDirOf(feature.accountId) !== configDirOf(to))
   }
 
   /** The account's limit is over: agents it stopped may run again. */

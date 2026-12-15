@@ -1,6 +1,6 @@
 import type { Dict, Lang } from '../../shared/i18n'
 import { formatReset } from '../../shared/time'
-import type { FileRef, ImageRef, Notice, Question, StoredEvent } from '../../shared/types'
+import type { FileRef, ImageRef, Notice, Question, StoredEvent, TurnStats } from '../../shared/types'
 
 export type Item =
   | { type: 'user'; seq: number; text: string; images: ImageRef[]; files: FileRef[] }
@@ -24,8 +24,8 @@ export type Item =
       reason?: string
       resolved?: 'allow' | 'deny'
     }
-  | { type: 'turn_end'; seq: number; costUsd: number; interrupted: boolean; error?: string }
-  | { type: 'note'; seq: number; text: string; tone: 'info' | 'warn' | 'error' }
+  | { type: 'turn_end'; seq: number; costUsd: number; interrupted: boolean; error?: string; stats?: TurnStats }
+  | { type: 'note'; seq: number; text: string; tone: 'info' | 'warn' | 'error'; /** Offers to carry on a turn the budget stopped. */ resume?: boolean }
 
 export interface Todo {
   content: string
@@ -53,6 +53,8 @@ function noticeText(notice: Notice, t: Dict): string {
       return t.notice.queued(notice.maxRunning)
     case 'account_switched':
       return t.notice.accountSwitched(notice.from, notice.to, notice.resumed)
+    case 'turn_paused':
+      return t.notice.turnPaused(notice.tokens, notice.requests)
   }
 }
 
@@ -119,6 +121,7 @@ export function buildTranscript(events: StoredEvent[], t: Dict, lang: Lang): Tra
           seq,
           costUsd: ev.turnCostUsd,
           interrupted: ev.interrupted,
+          ...(ev.stats ? { stats: ev.stats } : {}),
           ...(ev.isError && !ev.interrupted && ev.text ? { error: ev.text } : {})
         })
         break
@@ -136,7 +139,13 @@ export function buildTranscript(events: StoredEvent[], t: Dict, lang: Lang): Tra
       case 'notice':
         // Notices mark a turn cut short by the app closing.
         orphanOpenTools()
-        items.push({ type: 'note', seq, tone: 'info', text: ev.notice ? noticeText(ev.notice, t) : (ev.text ?? '') })
+        items.push({
+          type: 'note',
+          seq,
+          tone: ev.notice?.code === 'turn_paused' ? 'warn' : 'info',
+          text: ev.notice ? noticeText(ev.notice, t) : (ev.text ?? ''),
+          ...(ev.notice?.code === 'turn_paused' ? { resume: true } : {})
+        })
         break
     }
   }

@@ -55,6 +55,7 @@ export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }:
   const [labelFilter, setLabelFilter] = useState('')
   const [linearError, setLinearError] = useState('')
   const [worktrees, setWorktrees] = useState(project?.worktrees ?? true)
+  const [connectors, setConnectors] = useState(project?.connectors ?? true)
   const [pullBranch, setPullBranch] = useState<string | null>(project?.pullBranch ?? null)
   const [branches, setBranches] = useState<GitBranch[]>([])
   const [accountIds, setAccountIds] = useState<string[]>(project?.accountIds ?? [])
@@ -128,7 +129,7 @@ export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }:
     setBusy(true)
     setError('')
     try {
-      const patch = { name, color, image, linearProjects: chosen, worktrees, pullBranch, accountIds }
+      const patch = { name, color, image, linearProjects: chosen, worktrees, pullBranch, accountIds, connectors }
       onSaved(
         project
           ? await window.api.updateProject(project.id, patch)
@@ -279,6 +280,14 @@ export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }:
               <input type="checkbox" checked={worktrees} onChange={(e) => setWorktrees(e.target.checked)} />
             </label>
           )}
+
+          <label className="toggle-row">
+            <div>
+              {t.project.connectors}
+              <p className="hint">{t.project.connectorsHint}</p>
+            </div>
+            <input type="checkbox" checked={connectors} onChange={(e) => setConnectors(e.target.checked)} />
+          </label>
 
           {/* The branch only matters when a new agent branches off something: always, with worktrees. */}
           {worktrees && branches.length > 0 && (

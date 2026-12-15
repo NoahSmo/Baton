@@ -185,3 +185,19 @@ describe('groupTools', () => {
     expect([a, b, c, d].map((x) => toolState(x as never))).toEqual(['running', 'done', 'failed', 'orphaned'])
   })
 })
+
+describe('turn budget', () => {
+  it('shows the pause as a warning to carry on, and the figures of the turn', () => {
+    const stats = { requests: 64, tokens: 10_200_000, subagentTokens: 0, contextFrom: 30_000, contextTo: 263_000, paused: true }
+    const { items } = build(
+      journal([
+        { kind: 'notice', notice: { code: 'turn_paused', tokens: 10_200_000, requests: 64 } },
+        { kind: 'result', isError: false, interrupted: true, text: '', turnCostUsd: 1, stats }
+      ]),
+      'fr'
+    )
+    expect(items[0]).toMatchObject({ type: 'note', tone: 'warn', resume: true })
+    expect((items[0] as { text: string }).text).toContain('10M tokens en 64 requêtes')
+    expect(items[1]).toMatchObject({ type: 'turn_end', stats })
+  })
+})

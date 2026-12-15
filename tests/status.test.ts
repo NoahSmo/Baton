@@ -88,3 +88,11 @@ describe('slugify', () => {
     expect(slug.endsWith('-')).toBe(false)
   })
 })
+
+describe('a turn paused by its budget', () => {
+  it('asks for the user rather than going quiet', () => {
+    const paused = result({ interrupted: true, stats: { requests: 80, tokens: 10_000_000, subagentTokens: 0, contextFrom: 1, contextTo: 2, paused: true } })
+    expect(run([paused], 'working')).toBe('done')
+    expect(run([result({ interrupted: true })], 'working')).toBe('idle')
+  })
+})

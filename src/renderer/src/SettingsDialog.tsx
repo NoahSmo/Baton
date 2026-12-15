@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { LANGS, type Lang } from '../../shared/i18n'
+import { LANGS, mTokens, type Lang } from '../../shared/i18n'
 import { SHORTCUT_LIST, shortcutLabel } from '../../shared/shortcuts'
 import { newCustomTheme, THEMES, themeById, TRANSLUCENT_KEYS, type Palette, type Theme } from '../../shared/themes'
 import { DEFAULT_ACCOUNT } from '../../shared/accounts'
+import { COMPACT_AT_CHOICES, TURN_BUDGET_CHOICES, type TokenSaver } from '../../shared/tokenSaver'
 import { APP_ICONS, type AppIcon, type ClaudeAccounts, type ClaudeAccountStatus, type Feature, type NotificationPrefs, type TrashEntry } from '../../shared/types'
 import { useLang, useT } from './i18n'
 import { cleanError } from './NewFeatureDialog'
@@ -39,6 +40,8 @@ export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored,
   const [autoContinue, setAutoContinue] = useState<boolean | null>(null)
   const [removeOnArchive, setRemoveOnArchive] = useState<boolean | null>(null)
   const [autoRemoveMerged, setAutoRemoveMerged] = useState<boolean | null>(null)
+  const [saver, setSaver] = useState<TokenSaver | null>(null)
+  const [rtkInstalled, setRtkInstalled] = useState(true)
   const [themeId, setThemeId] = useState(() => cachedTheme().id)
   const [customs, setCustoms] = useState<Theme[]>([])
   const [appIcon, setAppIcon] = useState<AppIcon | null>(null)
@@ -63,6 +66,8 @@ export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored,
     void window.api.getAutoContinue().then(setAutoContinue)
     void window.api.getRemoveWorktreeOnArchive().then(setRemoveOnArchive)
     void window.api.getAutoRemoveMerged().then(setAutoRemoveMerged)
+    void window.api.getTokenSaver().then(setSaver)
+    void window.api.rtkInstalled().then(setRtkInstalled)
     // The stored choice wins over the cached one, which may come from another data folder.
     void window.api.getTheme().then(setThemeId)
     void window.api.getCustomThemes().then(setCustoms)
@@ -82,6 +87,13 @@ export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored,
   function changeRemoveOnArchive(enabled: boolean) {
     setRemoveOnArchive(enabled)
     void window.api.setRemoveWorktreeOnArchive(enabled)
+  }
+
+  function changeSaver(patch: Partial<TokenSaver>) {
+    if (!saver) return
+    const next = { ...saver, ...patch }
+    setSaver(next)
+    void window.api.setTokenSaver(next)
   }
 
   function changeMaxRunning(max: number) {
@@ -313,6 +325,39 @@ export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored,
                 {autoContinue !== null && <Toggle label={t.statusbar.autoContinue} hint={t.statusbar.autoContinueHint} checked={autoContinue} onChange={changeAutoContinue} />}
                 {autoRemoveMerged !== null && <Toggle label={t.statusbar.autoRemoveMerged} hint={t.statusbar.autoRemoveMergedHint} checked={autoRemoveMerged} onChange={changeAutoRemoveMerged} />}
                 {removeOnArchive !== null && <Toggle label={t.statusbar.removeWorktreeOnArchive} hint={t.statusbar.removeWorktreeOnArchiveHint} checked={removeOnArchive} onChange={changeRemoveOnArchive} />}
+              </div>
+            </section>
+          )}
+
+          {saver && (
+            <section className="settings-section">
+              <h3 className="settings-title">{t.tokenSaver.title}</h3>
+              <p className="hint">{t.tokenSaver.hint}</p>
+              <div className="settings-card">
+                <Toggle label={t.tokenSaver.rtk} hint={rtkInstalled ? t.tokenSaver.rtkHint : t.tokenSaver.rtkMissing} checked={saver.rtk} onChange={(rtk) => changeSaver({ rtk })} />
+                <Toggle label={t.tokenSaver.caveman} hint={t.tokenSaver.cavemanHint} checked={saver.caveman} onChange={(caveman) => changeSaver({ caveman })} />
+                <div className="settings-row" title={t.tokenSaver.compactAtHint}>
+                  <span>{t.tokenSaver.compactAt}</span>
+                  <span className="lang-switch" role="group" aria-label={t.tokenSaver.compactAt}>
+                    {COMPACT_AT_CHOICES.map((n) => (
+                      <button key={n} className={n === saver.compactAt ? 'selected' : ''} aria-pressed={n === saver.compactAt} onClick={() => changeSaver({ compactAt: n })}>
+                        {n ? `${n / 1000}k` : t.tokenSaver.compactAuto}
+                      </button>
+                    ))}
+                  </span>
+                </div>
+                <Toggle label={t.tokenSaver.lightSubagents} hint={t.tokenSaver.lightSubagentsHint} checked={saver.lightSubagents} onChange={(lightSubagents) => changeSaver({ lightSubagents })} />
+                <Toggle label={t.tokenSaver.capOutputs} hint={t.tokenSaver.capOutputsHint} checked={saver.capOutputs} onChange={(capOutputs) => changeSaver({ capOutputs })} />
+                <div className="settings-row" title={t.tokenSaver.turnBudgetHint}>
+                  <span>{t.tokenSaver.turnBudget}</span>
+                  <span className="lang-switch" role="group" aria-label={t.tokenSaver.turnBudget}>
+                    {TURN_BUDGET_CHOICES.map((n) => (
+                      <button key={n} className={n === saver.turnBudget ? 'selected' : ''} aria-pressed={n === saver.turnBudget} onClick={() => changeSaver({ turnBudget: n })}>
+                        {n ? mTokens(n) : t.tokenSaver.turnBudgetOff}
+                      </button>
+                    ))}
+                  </span>
+                </div>
               </div>
             </section>
           )}
