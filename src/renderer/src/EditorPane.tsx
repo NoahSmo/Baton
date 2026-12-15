@@ -347,7 +347,7 @@ export function EditorPane({ feature, visible, size, git, panel, onPanel }: Prop
   /** The row where a name is typed; Enter keeps it, Escape or leaving the field drops it. */
   function renderNameRow(depth: number, isDirectory: boolean, initial: string) {
     return (
-      <div className="tree-row tree-naming" style={{ paddingLeft: 10 + depth * 12 }}>
+      <div className="tree-row tree-naming" style={{ paddingLeft: 14 + depth * 12 }}>
         <span className="tree-arrow" />
         <input
           className="tree-name-input"
@@ -378,7 +378,7 @@ export function EditorPane({ feature, visible, size, git, panel, onPanel }: Prop
         <Fragment key={entry.path}>
           <button
             className={`tree-row${entry.path === activePath ? ' selected' : ''}`}
-            style={{ paddingLeft: 10 + depth * 12 }}
+            style={{ paddingLeft: 14 + depth * 12 }}
             title={entry.path}
             aria-expanded={entry.isDirectory ? open : undefined}
             onClick={() => (entry.isDirectory ? toggleDir(entry.path) : void openFile(entry.path))}
@@ -515,40 +515,43 @@ export function EditorPane({ feature, visible, size, git, panel, onPanel }: Prop
       </nav>
 
       <div className="editor-main">
-        <header className="editor-tabs">
-          <div className="editor-tablist" role="tablist">
-            {tabs.map((tab) => (
-              <div
-                key={tab.path}
-                role="tab"
-                tabIndex={0}
-                aria-selected={tab === active && !diffChange}
-                className={`editor-tab${tab === active && !diffChange ? ' selected' : ''}`}
-                title={tab.path}
-                onClick={() => selectTab(tab.path)}
-                onKeyDown={(e) => e.key === 'Enter' && selectTab(tab.path)}
-                onAuxClick={(e) => e.button === 1 && void closeTab(tab.path)}
-              >
-                <span className="editor-tab-name">{tab.name}</span>
-                {tab.dirty && <span className="editor-tab-dirty" title={t.editor.unsaved} />}
-                <button
-                  className="editor-tab-close"
-                  title={t.editor.close}
-                  aria-label={t.editor.close}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    void closeTab(tab.path)
-                  }}
+        {/* No bar of tabs, nor a Save to grey out, until a file is open. */}
+        {tabs.length > 0 && (
+          <header className="editor-tabs">
+            <div className="editor-tablist" role="tablist">
+              {tabs.map((tab) => (
+                <div
+                  key={tab.path}
+                  role="tab"
+                  tabIndex={0}
+                  aria-selected={tab === active && !diffChange}
+                  className={`editor-tab${tab === active && !diffChange ? ' selected' : ''}`}
+                  title={tab.path}
+                  onClick={() => selectTab(tab.path)}
+                  onKeyDown={(e) => e.key === 'Enter' && selectTab(tab.path)}
+                  onAuxClick={(e) => e.button === 1 && void closeTab(tab.path)}
                 >
-                  <Icon name="close" size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-          <button className="editor-save" disabled={!active?.dirty} onClick={() => active && void save(active.path)}>
-            {t.editor.save}
-          </button>
-        </header>
+                  <span className="editor-tab-name">{tab.name}</span>
+                  {tab.dirty && <span className="editor-tab-dirty" title={t.editor.unsaved} />}
+                  <button
+                    className="editor-tab-close"
+                    title={t.editor.close}
+                    aria-label={t.editor.close}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      void closeTab(tab.path)
+                    }}
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button className="editor-save" disabled={!active?.dirty} onClick={() => active && void save(active.path)}>
+              {t.editor.save}
+            </button>
+          </header>
+        )}
 
         {active?.stale && (
           <p className="editor-notice">

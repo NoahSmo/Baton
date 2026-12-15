@@ -564,6 +564,32 @@ kbd {
   color: inherit;
 }
 
+/* Statuses as dot and count, like the sidebar filters: the words are in their tooltips. */
+.statusbar > .statusbar-counts {
+  gap: 12px;
+}
+
+.statusbar-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.statusbar-count.zero {
+  opacity: 0.55;
+}
+
+/* Everything else gives way before the branch, which shrinks to an ellipsis but never to nothing. */
+.statusbar > * {
+  flex-shrink: 0;
+}
+
+.statusbar .branch-button {
+  flex-shrink: 1;
+  min-width: 72px;
+  max-width: 280px;
+}
+
 .dot.still {
   animation: none;
 }
@@ -1059,7 +1085,8 @@ button.link:hover:not(:disabled) {
   color: var(--muted);
   display: flex;
   align-items: center;
-  gap: 6px;
+  /* Spacing rather than dots between items: a dot left alone at the end of a wrapped line reads as noise. */
+  gap: 6px 10px;
   white-space: nowrap;
 }
 
@@ -5394,6 +5421,50 @@ button.kanban-card {
   border-top: 1px solid var(--border);
 }
 
+/* Lists of the right panel: the same 14px inset as their tabs, and rows tall enough to aim at. */
+.editor-tree-list > .filters {
+  padding: 10px 14px 6px;
+}
+
+.editor-tree-list > .tree-tools {
+  padding: 8px 14px 4px;
+}
+
+.editor .tree-row {
+  min-height: 26px;
+  padding: 3px 14px;
+  border-radius: 0;
+}
+
+.editor .tree-row:hover:not(:disabled, .selected) {
+  background: var(--hover);
+}
+
+.editor .tree-empty {
+  padding: 8px 14px;
+}
+
+.editor-tree-foot {
+  padding: 8px 14px;
+}
+
+.feature-where {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.feature-branch {
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
 .pr-panel {
   display: flex;
   flex-direction: column;
@@ -5976,9 +6047,16 @@ button.kanban-card {
 }
 
 /* The session's reset stays: it is the one that says when stopped agents can go on. */
+@media (max-width: 1560px) {
+  .credit-reset.weekly {
+    display: none;
+  }
+}
+
 @media (max-width: 1360px) {
-  .credit-reset.weekly,
-  .statusbar-right {
+  .statusbar-right,
+  .statusbar-stats,
+  .statusbar-sep {
     display: none;
   }
 }

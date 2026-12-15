@@ -245,21 +245,30 @@ export function FeatureView({
             </span>
           </div>
           <p className="feature-meta">
-            {project?.name}
-            <span className="sep">/</span>
-            {git && git.ahead > 0 && (
-              <span className="num" title={t.git.ahead(git.ahead, git.upstream ?? '')}>
-                ↑{git.ahead}
-              </span>
-            )}
-            {git && git.behind > 0 && (
-              <span className="num" title={t.git.behind(git.behind, git.upstream ?? '')}>
-                ↓{git.behind}
-              </span>
-            )}
+            <span className="feature-where">
+              {project?.name}
+              {/* Switched from the status bar; here it only says where the agent works. */}
+              {(git?.branch || feature.branch) && (
+                <>
+                  <span className="sep">/</span>
+                  <code className="feature-branch" title={git?.branch || feature.branch}>
+                    {git?.branch || feature.branch}
+                  </code>
+                </>
+              )}
+              {git && git.ahead > 0 && (
+                <span className="num" title={t.git.ahead(git.ahead, git.upstream ?? '')}>
+                  ↑{git.ahead}
+                </span>
+              )}
+              {git && git.behind > 0 && (
+                <span className="num" title={t.git.behind(git.behind, git.upstream ?? '')}>
+                  ↓{git.behind}
+                </span>
+              )}
+            </span>
             {git && git.changes.length > 0 && (
               <>
-                <span className="sep">·</span>
                 <button className="link" onClick={onShowChanges}>
                   {t.git.changed(git.changes.length)}
                 </button>
@@ -269,7 +278,6 @@ export function FeatureView({
             <ArtifactsMenu artifacts={artifacts} />
             {feature.linear ? (
               <>
-                <span className="sep">·</span>
                 <a href={feature.linear.url} target="_blank" rel="noreferrer">
                   {feature.linear.identifier}
                 </a>
@@ -277,8 +285,7 @@ export function FeatureView({
             ) : (
               linearConnected && (
                 <>
-                  <span className="sep">·</span>
-                  <button className="link" onClick={() => onLinking(true)}>
+                    <button className="link" onClick={() => onLinking(true)}>
                     {t.feature.linkIssue}
                   </button>
                 </>

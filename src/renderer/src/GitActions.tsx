@@ -102,7 +102,6 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
 
   return (
     <>
-      {variant === 'inline' && <span className="sep">·</span>}
       {variant === 'commit' ? commitButton : (
       <span className="git-actions">
         <button className="git-action" disabled={!canPull} title={git.upstream ? t.git.pullHint(git.upstream) : undefined} onClick={() => void run('pull')}>

@@ -175,9 +175,9 @@ const en = {
     delivery: 'Delivery'
   },
   statusbar: {
-    agents: (n: number) => `${n} ${n === 1 ? 'agent' : 'agents'}`,
     working: (n: number) => `${n} working`,
     waiting: (n: number) => `${n} waiting`,
+    waitingShort: 'to answer',
     done: (n: number) => `${n} done`,
     stopped: (n: number) => `${n} stopped`,
     queued: (n: number) => `${n} queued`,
@@ -1146,9 +1146,9 @@ const fr: Dict = {
     delivery: 'Réception'
   },
   statusbar: {
-    agents: (n) => `${n} agent${n > 1 ? 's' : ''}`,
     working: (n) => `${n} en cours`,
     waiting: (n) => `${n} en attente`,
+    waitingShort: 'à répondre',
     done: (n) => `${n} ${n > 1 ? 'terminés' : 'terminé'}`,
     stopped: (n) => `${n} ${n > 1 ? 'arrêtés' : 'arrêté'}`,
     queued: (n) => `${n} en file`,
