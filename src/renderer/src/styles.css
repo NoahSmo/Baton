@@ -1427,6 +1427,22 @@ button.link:hover:not(:disabled) {
   margin: 4px 0 8px;
 }
 
+.turn-figures {
+  display: inline-flex;
+  gap: 8px;
+  cursor: help;
+}
+
+.turn-figures > span + span::before {
+  content: '·';
+  margin-right: 8px;
+  color: var(--faint);
+}
+
+.note .link {
+  margin-left: 8px;
+}
+
 .turn-end::after {
   content: '';
   flex: 1;
@@ -7682,4 +7698,17 @@ button.kanban-card {
 .artifacts-item-title {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.usage-turn {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.usage-advice {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  display: grid;
+  gap: 4px;
 }

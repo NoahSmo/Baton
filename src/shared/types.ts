@@ -2,6 +2,7 @@ import type { Lang } from './i18n'
 import type { ContextSnapshot } from './context'
 import type { SlashCommandInfo } from './slashCommands'
 import type { Theme } from './themes'
+import type { TokenSaver, UsageAdvice } from './tokenSaver'
 
 // Single place to rename the app.
 
@@ -130,6 +131,9 @@ export const AGENT_EFFORTS: AgentEffort[] = ['low', 'medium', 'high', 'xhigh', '
 
 /** Opus spends the usage limit several times faster: it is picked per agent, never by default. */
 export const DEFAULT_AGENT_MODEL: AgentModel = 'sonnet'
+
+/** Without one, the account's own setting applies, often "high": thinking is billed like any other output. */
+export const DEFAULT_AGENT_EFFORT: AgentEffort = 'medium'
 
 /** How many agents may run a turn at once by default; the others wait their turn. */
 export const DEFAULT_MAX_RUNNING = 2
@@ -296,6 +300,8 @@ export interface Project {
   pullBranch: string | null
   /** Accounts its agents may run under (DEFAULT_ACCOUNT for the default login); empty for any. */
   accountIds: string[]
+  /** Agents get the connectors of the claude.ai account (Figma, Drive…); their tools are listed in every request. */
+  connectors: boolean
   qa: QaConfig
 }
 
@@ -324,6 +330,8 @@ export interface ProjectInput {
   worktrees: boolean
   pullBranch: string | null
   accountIds: string[]
+  /** Omitted keeps them on. */
+  connectors?: boolean
 }
 
 export type ProjectPatch = Omit<ProjectInput, 'path'>
@@ -354,6 +362,12 @@ export interface TurnCost {
   /** Epoch milliseconds. */
   at: number
   costUsd: number
+  /** Recorded by versions that count them. */
+  requests?: number
+  tokens?: number
+  subagentTokens?: number
+  /** Start of the message that began the turn. */
+  prompt?: string
 }
 
 /** A feature removed with changes nobody committed, kept for a while. */
@@ -624,7 +638,7 @@ export type UiEvent =
       reason?: string
     }
   | { kind: 'permission_resolved'; requestId: string; behavior: 'allow' | 'deny' }
-  | { kind: 'result'; isError: boolean; interrupted: boolean; text: string; turnCostUsd: number }
+  | { kind: 'result'; isError: boolean; interrupted: boolean; text: string; turnCostUsd: number; stats?: TurnStats }
   | {
       kind: 'rate_limit'
       status: 'allowed' | 'allowed_warning' | 'rejected'
@@ -643,6 +657,25 @@ export type Notice =
   | { code: 'context_compacted'; preTokens: number; postTokens?: number }
   | { code: 'queued'; maxRunning: number }
   | { code: 'account_switched'; from: string; to: string; resumed: boolean }
+  /** The turn went past the token budget of a turn and was stopped, to be carried on by the user. */
+  | { code: 'turn_paused'; tokens: number; requests: number }
+
+/** What a turn cost in requests: each one sends the whole conversation again. */
+export interface TurnStats {
+  /** API requests of the turn, sub-agents' included. */
+  requests: number
+  /** Tokens those requests sent, read from the cache or not. */
+  tokens: number
+  /** Part of them sent by sub-agents. */
+  subagentTokens: number
+  /** Size of the conversation at the turn's first and last request. */
+  contextFrom: number
+  contextTo: number
+  /** Share of the usage window the turn took, from 0 to 1, when Claude reported it at both ends. */
+  usage?: number
+  /** Stopped by the token budget of a turn. */
+  paused?: boolean
+}
 
 export interface StoredEvent {
   seq: number
@@ -907,6 +940,12 @@ export interface Api {
   /** Whether agents whose branch has merged are deleted on their own after a while. */
   getAutoRemoveMerged(): Promise<boolean>
   setAutoRemoveMerged(enabled: boolean): Promise<void>
+  /** What agents do to spend less of the usage limit; applies to agents started afterwards. */
+  getTokenSaver(): Promise<TokenSaver>
+  setTokenSaver(saver: TokenSaver): Promise<void>
+  rtkInstalled(): Promise<boolean>
+  /** What in the accounts' settings spends the limit faster. */
+  usageAdvice(): Promise<UsageAdvice[]>
   getRemoveWorktreeOnArchive(): Promise<boolean>
   setRemoveWorktreeOnArchive(enabled: boolean): Promise<void>
   getClaudeAccounts(): Promise<ClaudeAccounts>

@@ -46,6 +46,7 @@ function toProject(r: Row): Project {
     worktrees: r.worktrees !== 0,
     pullBranch: (r.pull_branch as string | null) ?? null,
     accountIds: accountIdsOf(r),
+    connectors: r.connectors !== 0,
     qa: r.qa ? (JSON.parse(r.qa as string) as QaConfig) : DEFAULT_QA
   }
 }
@@ -162,7 +163,7 @@ export class Store {
       'turn_base TEXT',
       'context_usage TEXT'
     ])
-    this.addColumns('projects', ['color TEXT', 'linear_label_id TEXT', 'linear_label_name TEXT', 'linear_labels TEXT', 'linear_projects TEXT', 'commands TEXT', 'templates TEXT', 'worktrees INTEGER', 'qa TEXT', 'image TEXT', 'account_ids TEXT', 'pull_branch TEXT'])
+    this.addColumns('projects', ['color TEXT', 'linear_label_id TEXT', 'linear_label_name TEXT', 'linear_labels TEXT', 'linear_projects TEXT', 'commands TEXT', 'templates TEXT', 'worktrees INTEGER', 'qa TEXT', 'image TEXT', 'account_ids TEXT', 'pull_branch TEXT', 'connectors INTEGER'])
   }
 
   /** Columns added after the first release; databases created before them are upgraded in place. */
@@ -189,14 +190,14 @@ export class Store {
 
   insertProject(p: Project): void {
     this.db
-      .prepare('INSERT INTO projects (id, name, path, color, image, linear_labels, linear_projects, worktrees, pull_branch) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(p.id, p.name, p.path, p.color, p.image ?? null, JSON.stringify(p.linearLabels), JSON.stringify(p.linearProjects), p.worktrees ? 1 : 0, p.pullBranch ?? null)
+      .prepare('INSERT INTO projects (id, name, path, color, image, linear_labels, linear_projects, worktrees, pull_branch, connectors) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(p.id, p.name, p.path, p.color, p.image ?? null, JSON.stringify(p.linearLabels), JSON.stringify(p.linearProjects), p.worktrees ? 1 : 0, p.pullBranch ?? null, p.connectors === false ? 0 : 1)
   }
 
   updateProject(p: Project): void {
     this.db
-      .prepare('UPDATE projects SET name = ?, color = ?, image = ?, linear_labels = ?, linear_projects = ?, commands = ?, templates = ?, worktrees = ?, pull_branch = ?, qa = ?, account_ids = ? WHERE id = ?')
-      .run(p.name, p.color, p.image ?? null, JSON.stringify(p.linearLabels), JSON.stringify(p.linearProjects), JSON.stringify(p.commands), JSON.stringify(p.templates), p.worktrees ? 1 : 0, p.pullBranch ?? null, JSON.stringify(p.qa), JSON.stringify(p.accountIds), p.id)
+      .prepare('UPDATE projects SET name = ?, color = ?, image = ?, linear_labels = ?, linear_projects = ?, commands = ?, templates = ?, worktrees = ?, pull_branch = ?, qa = ?, account_ids = ?, connectors = ? WHERE id = ?')
+      .run(p.name, p.color, p.image ?? null, JSON.stringify(p.linearLabels), JSON.stringify(p.linearProjects), JSON.stringify(p.commands), JSON.stringify(p.templates), p.worktrees ? 1 : 0, p.pullBranch ?? null, JSON.stringify(p.qa), JSON.stringify(p.accountIds), p.connectors === false ? 0 : 1, p.id)
   }
 
   deleteProject(id: string): void {
@@ -316,11 +317,25 @@ export class Store {
   listTurnCosts(): TurnCost[] {
     const rows = this.db
       .prepare(
-        `SELECT feature_id, at, json_extract(payload, '$.turnCostUsd') AS cost FROM events
+        `SELECT feature_id, at, json_extract(payload, '$.turnCostUsd') AS cost,
+           json_extract(payload, '$.stats.requests') AS requests, json_extract(payload, '$.stats.tokens') AS tokens,
+           json_extract(payload, '$.stats.subagentTokens') AS subagent_tokens,
+           CASE WHEN json_extract(payload, '$.stats') IS NOT NULL THEN
+             (SELECT substr(json_extract(u.payload, '$.text'), 1, 160) FROM events u
+              WHERE u.feature_id = e.feature_id AND u.seq < e.seq AND json_extract(u.payload, '$.kind') = 'user'
+              ORDER BY u.seq DESC LIMIT 1)
+           END AS prompt
+         FROM events e
          WHERE json_extract(payload, '$.kind') = 'result' AND json_extract(payload, '$.turnCostUsd') > 0`
       )
       .all() as Row[]
-    return rows.map((r) => ({ featureId: r.feature_id as string, at: r.at as number, costUsd: r.cost as number }))
+    return rows.map((r) => ({
+      featureId: r.feature_id as string,
+      at: r.at as number,
+      costUsd: r.cost as number,
+      ...(typeof r.requests === 'number' ? { requests: r.requests, tokens: r.tokens as number, subagentTokens: (r.subagent_tokens as number | null) ?? 0 } : {}),
+      ...(typeof r.prompt === 'string' ? { prompt: r.prompt } : {})
+    }))
   }
 
   listEvents(featureId: string): StoredEvent[] {
