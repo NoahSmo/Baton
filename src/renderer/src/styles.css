@@ -4023,6 +4023,97 @@ button.toggled:hover:not(:disabled) {
   opacity: 0.65;
 }
 
+/* Bulk selection: a checkbox stands in for the status dot, and a bar under the list acts on the picked agents. */
+
+.sidebar-search button.sidebar-select {
+  flex: none;
+  width: 26px;
+  height: auto;
+  color: var(--muted);
+}
+
+.sidebar-search button.sidebar-select.toggled {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.feature-row-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 -3px;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--accent-text);
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.feature-row-check.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.feature-row.picked,
+.feature-row.picked.selected,
+.feature-row.picked:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.feature-row.archived.picked {
+  opacity: 1;
+}
+
+.sidebar-bulk {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin: 0 8px 8px;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+  animation: sidebar-bulk-in var(--dur-base) var(--ease);
+}
+
+.sidebar-bulk-count {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  min-width: 0;
+}
+
+.sidebar-bulk-count .num {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sidebar-bulk button.link {
+  justify-self: start;
+  font-size: var(--fs-sm);
+}
+
+.sidebar-bulk button.danger-fill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+}
+
+@keyframes sidebar-bulk-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 details.archive {
   margin-top: 8px;
 }
@@ -5982,6 +6073,16 @@ button.kanban-card {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Agents hidden on a large window: the conversation takes the sidebar's column. */
+
+.app.sidebar-hidden {
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+}
+
+.app.sidebar-hidden .sidebar {
+  display: none;
 }
 
 /* Small and portrait windows */

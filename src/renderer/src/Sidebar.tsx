@@ -119,6 +119,10 @@ export function Sidebar({
   }
   const search = useRef<HTMLInputElement>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
+  // Bulk selection: ⌘/Ctrl-click toggles an agent, Shift-click adds a range; the Select button makes plain clicks toggle.
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const anchor = useRef<string | null>(null)
 
   async function openMenu(e: React.MouseEvent, feature: Feature) {
     const action = await openContextMenu(e, { kind: 'feature', featureId: feature.id })
@@ -157,24 +161,71 @@ export function Sidebar({
   // A filtered status can empty out (features change state, tabs change): ignore it rather than show nothing.
   const active = statuses.filter((s) => counts.has(s))
   const { shown, archived } = arrangeFeatures(features, { query, statuses, sort })
+  // Deleted agents drop out of the selection by themselves.
+  const checked = picked.filter((id) => features.some((f) => f.id === id))
+  const picking = selecting || checked.length > 0
+
+  function endSelection() {
+    setSelecting(false)
+    setPicked([])
+    anchor.current = null
+  }
+
+  function pick(f: Feature, range: boolean) {
+    const from = anchor.current ?? selectedId
+    const listed = [...shown, ...archived].map((x) => x.id)
+    const [a, b] = [listed.indexOf(from ?? ''), listed.indexOf(f.id)]
+    if (range && a !== -1 && b !== -1) {
+      const span = listed.slice(Math.min(a, b), Math.max(a, b) + 1)
+      setPicked([...new Set([...checked, ...span])])
+    } else {
+      setPicked(checked.includes(f.id) ? checked.filter((id) => id !== f.id) : [...checked, f.id])
+      anchor.current = f.id
+    }
+  }
+
+  function clickRow(e: React.MouseEvent, f: Feature) {
+    const modifier = IS_MAC ? e.metaKey : e.ctrlKey
+    if (e.shiftKey || modifier || picking) pick(f, e.shiftKey)
+    else onSelect(f)
+  }
+
+  async function removePicked() {
+    if (checked.length && (await window.api.removeFeatures(checked))) endSelection()
+  }
 
   const toggle = (status: FeatureStatus) =>
     onStatuses(active.includes(status) ? active.filter((s) => s !== status) : [...active, status])
 
   function row(f: Feature) {
+    const on = checked.includes(f.id)
     return (
       <div
         key={f.id}
         role="button"
         tabIndex={0}
-        className={`feature-row${f.id === selectedId && !board ? ' selected' : ''}${f.archived ? ' archived' : ''}`}
-        onClick={() => onSelect(f)}
-        onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onSelect(f)}
-        onDoubleClick={() => setRenamingId(f.id)}
+        aria-pressed={picking ? on : undefined}
+        className={`feature-row${f.id === selectedId && !board ? ' selected' : ''}${f.archived ? ' archived' : ''}${on ? ' picked' : ''}`}
+        onClick={(e) => clickRow(e, f)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return
+          if (e.key === 'Enter' && !picking) onSelect(f)
+          else if ((e.key === 'Enter' || e.key === ' ') && picking) {
+            e.preventDefault()
+            pick(f, e.shiftKey)
+          }
+        }}
+        onDoubleClick={() => !picking && setRenamingId(f.id)}
         onContextMenu={(e) => void openMenu(e, f)}
       >
         <span className="feature-row-top">
-          <span className={`dot ${f.status}`} title={t.status[f.status]} />
+          {picking ? (
+            <span className={`feature-row-check${on ? ' on' : ''}`} aria-hidden="true">
+              {on && <Icon name="check" size={10} />}
+            </span>
+          ) : (
+            <span className={`dot ${f.status}`} title={t.status[f.status]} />
+          )}
           {renamingId === f.id ? (
             <input
               className="feature-row-rename"
@@ -258,6 +309,15 @@ export function Sidebar({
               </option>
             ))}
           </select>
+          <button
+            className={`icon sidebar-select${picking ? ' toggled' : ''}`}
+            aria-pressed={picking}
+            title={picking ? t.sidebar.endSelection : t.sidebar.select}
+            aria-label={picking ? t.sidebar.endSelection : t.sidebar.select}
+            onClick={() => (picking ? endSelection() : setSelecting(true))}
+          >
+            <Icon name="check" size={13} />
+          </button>
         </div>
       )}
 
@@ -281,7 +341,17 @@ export function Sidebar({
         </div>
       )}
 
-      <div className="sidebar-list">
+      <div
+        className="sidebar-list"
+        onKeyDown={(e) => {
+          if (!picking || e.target instanceof HTMLInputElement) return
+          if (e.key === 'Escape') endSelection()
+          if ((e.key === 'Delete' || e.key === 'Backspace') && checked.length) {
+            e.preventDefault()
+            void removePicked()
+          }
+        }}
+      >
         {shown.map(row)}
         {!features.length && <p className="sidebar-empty">{t.sidebar.none}</p>}
         {features.length > 0 && !shown.length && !archived.length && <p className="sidebar-empty">{t.sidebar.noMatch}</p>}
@@ -292,6 +362,23 @@ export function Sidebar({
           </details>
         )}
       </div>
+
+      {picking && (
+        <div className="sidebar-bulk" role="toolbar" aria-label={t.sidebar.select}>
+          <span className="sidebar-bulk-count" aria-live="polite">
+            {checked.length ? <span className="num">{t.sidebar.selected(checked.length)}</span> : t.sidebar.selectionHint}
+          </span>
+          <button className="icon" onClick={endSelection} title={t.sidebar.endSelection} aria-label={t.sidebar.endSelection}>
+            <Icon name="close" size={12} />
+          </button>
+          <button className="link" disabled={shown.every((f) => checked.includes(f.id))} onClick={() => setPicked([...new Set([...checked, ...shown.map((f) => f.id)])])}>
+            {t.sidebar.selectAll}
+          </button>
+          <button className="danger-fill" disabled={!checked.length} onClick={() => void removePicked()}>
+            <Icon name="trash" size={13} /> {t.common.delete}
+          </button>
+        </div>
+      )}
 
       <div className="sidebar-section">
         <div className="sidebar-section-head">

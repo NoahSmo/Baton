@@ -920,7 +920,8 @@ export interface Api {
   openAttachment(featureId: string, name: string): Promise<void>
   respondPermission(featureId: string, requestId: string, decision: PermissionDecision): Promise<void>
   interrupt(featureId: string): Promise<void>
-  removeFeature(featureId: string): Promise<boolean>
+  /** Deletes agents after one confirmation; false when the user declined. */
+  removeFeatures(featureIds: string[]): Promise<boolean>
   reveal(featureId: string): Promise<void>
   renameFeature(featureId: string, title: string): Promise<void>
   /** Ties an agent to a Linear issue once it exists; null unties it. */

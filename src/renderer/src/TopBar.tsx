@@ -9,8 +9,8 @@ interface Props {
   searchShortcut: string
   /** Absent when there is no agent to show an editor for. */
   editor?: { open: boolean; toggle(): void }
-  /** On a small window the projects and agents slide in from a drawer; absent when they are always shown. */
-  nav?: { open: boolean; toggle(): void; waiting: number }
+  /** Shows or hides the agents: in a drawer on a small window, beside the conversation on a large one. */
+  nav: { open: boolean; toggle(): void; shortcut: string; waiting: number }
 }
 
 export function TopBar({ project, onSearch, searchShortcut, editor, nav }: Props) {
@@ -18,18 +18,16 @@ export function TopBar({ project, onSearch, searchShortcut, editor, nav }: Props
   return (
     <header className="topbar">
       <div className="topbar-project">
-        {nav && (
-          <button
-            className={`topbar-menu${nav.open ? ' toggled' : ''}`}
-            aria-label={t.topbar.menu}
-            title={t.topbar.menu}
-            aria-expanded={nav.open}
-            onClick={nav.toggle}
-          >
-            <Icon name="menu" size={16} />
-            {nav.waiting > 0 && <span className="topbar-menu-badge num">{nav.waiting}</span>}
-          </button>
-        )}
+        <button
+          className={`topbar-menu${nav.open ? ' toggled' : ''}`}
+          aria-label={t.topbar.menu}
+          title={`${t.topbar.menu} (${nav.shortcut})`}
+          aria-expanded={nav.open}
+          onClick={nav.toggle}
+        >
+          <Icon name="sidebar" size={16} />
+          {!nav.open && nav.waiting > 0 && <span className="topbar-menu-badge num">{nav.waiting}</span>}
+        </button>
         {project && (
           <span className="topbar-name">{project.name}</span>
         )}

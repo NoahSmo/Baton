@@ -398,19 +398,26 @@ function unwatchGit(featureId: string): void {
   gitDirWatchers.unwatch(featureId)
 }
 
-async function confirmRemoveFeature(id: string): Promise<boolean> {
-  const feature = manager.getState().features.find((f) => f.id === id)
-  if (!feature) return false
-  const project = manager.getState().projects.find((p) => p.id === feature.projectId)
-  const inPlace = Boolean(project && worksInPlace(feature, project))
+async function confirmRemoveFeatures(ids: string[]): Promise<boolean> {
+  const { features, projects } = manager.getState()
+  const doomed = features.filter((f) => ids.includes(f.id))
+  if (!doomed.length) return false
+  const inPlace = (feature: Feature) => {
+    const project = projects.find((p) => p.id === feature.projectId)
+    return Boolean(project && worksInPlace(feature, project))
+  }
+  const [only] = doomed
   const confirmed = await askConfirm({
-    message: t().native.deleteQuestion(feature.title),
-    detail: inPlace ? t().native.deleteInPlaceDetail : t().native.deleteDetail(feature.branch),
+    message: doomed.length === 1 ? t().native.deleteQuestion(only.title) : t().native.deleteManyQuestion(doomed.length),
+    detail:
+      doomed.length === 1
+        ? inPlace(only) ? t().native.deleteInPlaceDetail : t().native.deleteDetail(only.branch)
+        : doomed.every(inPlace) ? t().native.deleteManyInPlaceDetail : t().native.deleteManyDetail,
     confirmLabel: t().common.delete,
     danger: true
   })
   if (!confirmed) return false
-  await removeFeature(id)
+  for (const feature of doomed) await removeFeature(feature.id)
   return true
 }
 
@@ -685,7 +692,7 @@ function registerIpc(): void {
   )
   ipcMain.handle('feature:interrupt', (_e, id: string) => manager.interrupt(id))
 
-  ipcMain.handle('feature:remove', (_e, id: string) => confirmRemoveFeature(id))
+  ipcMain.handle('feature:remove', (_e, ids: string[]) => confirmRemoveFeatures(ids))
   ipcMain.handle('feature:rename', (_e, id: string, title: string) => manager.renameFeature(id, title))
   ipcMain.handle('feature:linkIssue', (_e, id: string, issue: LinearIssue | null) => manager.linkIssue(id, issue))
 
@@ -695,7 +702,7 @@ function registerIpc(): void {
         t: t(),
         manager,
         linearConnected: Boolean(linearKey.get()),
-        removeFeature: (id) => void confirmRemoveFeature(id),
+        removeFeature: (id) => void confirmRemoveFeatures([id]),
         removeProject: (id) => void confirmRemoveProject(id),
         choose: (action) => openMenu && (openMenu.chosen = action)
       })
