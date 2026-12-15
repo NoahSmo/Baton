@@ -12,7 +12,7 @@ export interface AgentPreset {
 /** Ready-made presets; their names come from the dictionary under `presets.builtin`. */
 export const BUILTIN_PRESETS: (AgentPreset & { id: BuiltinPresetId })[] = [
   { id: 'quick', name: '', model: 'haiku', effort: 'low', permissionMode: 'acceptEdits' },
-  { id: 'balanced', name: '', model: 'sonnet', effort: null, permissionMode: 'default' },
+  { id: 'balanced', name: '', model: 'sonnet', effort: 'medium', permissionMode: 'default' },
   { id: 'deep', name: '', model: 'opus', effort: 'high', permissionMode: 'plan' },
   { id: 'autonomous', name: '', model: 'sonnet', effort: 'medium', permissionMode: 'bypassPermissions' }
 ]

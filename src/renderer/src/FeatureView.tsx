@@ -10,8 +10,10 @@ import {
   type GitStatus,
   type PermissionDecision,
   type Project,
-  type StoredEvent
+  type StoredEvent,
+  type TurnStats
 } from '../../shared/types'
+import { kTokens } from '../../shared/i18n'
 import { ArtifactCards, ArtifactsMenu } from './ArtifactsMenu'
 import { collectArtifacts, toolArtifacts } from './artifacts'
 import { AttachButton, DraftAttachments, SentAttachments } from './Attachments'
@@ -564,6 +566,23 @@ function copyMenu(e: MouseEvent, entries: { label: 'message' | 'input' | 'output
   void openContextMenu(e, { kind: 'text', entries })
 }
 
+/** What a turn sent: requests, tokens, context at both ends, and the share of the limit when known. */
+function TurnFigures({ stats }: { stats: TurnStats }) {
+  const t = useT()
+  return (
+    <span className="turn-figures num" title={t.feature.turnStatsHint(stats.subagentTokens)}>
+      <span>{t.feature.turnRequests(stats.requests)}</span>
+      <span>{t.feature.turnTokens(stats.tokens)}</span>
+      {stats.contextTo > 0 && (
+        <span>
+          {kTokens(stats.contextFrom)} → {kTokens(stats.contextTo)}
+        </span>
+      )}
+      {stats.usage !== undefined && <span>{t.feature.turnUsage(stats.usage * 100)}</span>}
+    </span>
+  )
+}
+
 function TranscriptItem({
   item,
   featureId,
@@ -618,11 +637,21 @@ function TranscriptItem({
           {item.error && <div className="note error">{item.error}</div>}
           <div className="turn-end">
             <span>{item.interrupted ? t.feature.stopped : item.error ? t.feature.turnFailed : t.feature.turnFinished}</span>
+            {item.stats && <TurnFigures stats={item.stats} />}
             {item.costUsd > 0 && <span className="num">${item.costUsd.toFixed(3)}</span>}
           </div>
         </>
       )
     case 'note':
-      return <div className={`note ${item.tone}`}>{item.text}</div>
+      return (
+        <div className={`note ${item.tone}`}>
+          {item.text}
+          {item.resume && featureId && (
+            <button className="link" onClick={() => void window.api.send(featureId, t.notice.resume)}>
+              {t.notice.resume}
+            </button>
+          )}
+        </div>
+      )
   }
 }

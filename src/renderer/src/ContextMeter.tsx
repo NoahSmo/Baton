@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { contextRows, type ContextRow, type ContextSnapshot } from '../../shared/context'
 import { kTokens } from '../../shared/i18n'
+import { contextShare } from '../../shared/tokenSaver'
 import type { Feature } from '../../shared/types'
 import { useLang, useT } from './i18n'
 import { Icon } from './ui/Icon'
@@ -49,8 +50,15 @@ export function ContextMeter({ feature, onContinue }: { feature: Feature; onCont
   const [snapshot, setSnapshot] = useState<ContextSnapshot | null>(null)
   const usage = snapshot?.usage ?? null
   const [open, setOpen] = useState(false)
+  const [compactAt, setCompactAt] = useState(0)
   const root = useRef<HTMLDivElement>(null)
-  const heavy = feature.contextTokens > 100_000
+  // Against the summary threshold rather than the whole window: 50k of 1M reads "5 %", when each request already sends 50k.
+  const share = contextShare(feature.contextTokens, compactAt, usage?.maxTokens ?? null)
+  const heavy = feature.contextTokens > 100_000 || (compactAt > 0 && share !== null && share >= 60)
+
+  useEffect(() => {
+    void window.api.getTokenSaver().then((saver) => setCompactAt(saver.compactAt))
+  }, [open])
 
   // Asked again after every turn (the size moves) and on opening; while the process is down, the one kept from its last turn comes back.
   useEffect(() => {
@@ -89,10 +97,17 @@ export function ContextMeter({ feature, onContinue }: { feature: Feature; onCont
 
   return (
     <div className="stat ctx" ref={root}>
-      <button className="ctx-trigger" aria-expanded={open} aria-haspopup="dialog" title={t.feature.contextSize} onClick={() => setOpen((v) => !v)}>
+      <button
+        className="ctx-trigger"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        title={compactAt > 0 ? `${t.feature.contextShareOf(feature.contextTokens, compactAt)}\n${t.feature.contextSize}` : t.feature.contextSize}
+        onClick={() => setOpen((v) => !v)}
+      >
         <span className="stat-label">{t.feature.context}</span>
         <span className={`stat-value num${heavy ? ' heavy' : ''}`}>
-          {usage ? `${usage.percentage} %` : kTokens(feature.contextTokens)}
+          {kTokens(feature.contextTokens)}
+          {share !== null && feature.contextTokens > 0 && ` · ${share} %`}
         </span>
         {rows && <UsageBar rows={rows.used} reserve={reserve} />}
       </button>

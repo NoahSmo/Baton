@@ -22,6 +22,11 @@ export function kTokens(tokens: number): string {
   return tokens >= 1000 ? `${Math.round(tokens / 1000)}k` : String(tokens)
 }
 
+/** 10240000 → "10.2M", smaller counts as kTokens. */
+export function mTokens(tokens: number): string {
+  return tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(tokens >= 10_000_000 ? 0 : 1)}M` : kTokens(tokens)
+}
+
 const en = {
   status: {
     idle: 'Idle',
@@ -165,6 +170,7 @@ const en = {
       general: 'General',
       appearance: 'Appearance',
       agents: 'Agents',
+      tokens: 'Token saver',
       accounts: 'Claude accounts',
       notifications: 'Notifications',
       shortcuts: 'Shortcuts',
@@ -173,6 +179,25 @@ const en = {
     version: 'Version',
     events: 'Notify when an agent…',
     delivery: 'Delivery'
+  },
+  tokenSaver: {
+    title: 'Token saver',
+    hint: 'Every request sends the whole conversation again: these keep it small. They apply to agents started afterwards.',
+    rtk: 'Condense command output (RTK)',
+    rtkHint: 'Shell commands go through RTK, which keeps what matters in their output and drops the noise. Needs rtk installed (brew install rtk); skipped when your Claude settings already run it.',
+    rtkMissing: 'rtk is not installed: brew install rtk',
+    caveman: 'Terse replies (Caveman)',
+    cavemanHint: 'Claude answers without filler, as with the Caveman plugin. Code, commits and pull requests are written normally.',
+    compactAt: 'Summarise past',
+    compactAtHint: 'The conversation is summarised once its context passes this size. Each request reads all of it again: a 400k conversation costs four times a 100k one. Auto leaves it to Claude Code, near the full window.',
+    compactAuto: 'Auto',
+    lightSubagents: 'Sub-agents on Sonnet',
+    lightSubagentsHint: 'The sub-agents an Opus or Fable agent starts (searches, reviews…) run on Sonnet instead of the same model.',
+    capOutputs: 'Cap long outputs',
+    capOutputsHint: 'Past 12,000 characters for a command, 10,000 tokens for an MCP tool, the output goes to a file: the agent gets a preview and the path, and reads the rest if it needs to.',
+    turnBudget: 'Pause a turn past',
+    turnBudgetHint: 'Tokens sent over all the requests of one turn, sub-agents included. Past this, the agent stops and waits for you: one "go" once sent 27M.',
+    turnBudgetOff: 'Never'
   },
   statusbar: {
     working: (n: number) => `${n} working`,
@@ -260,6 +285,7 @@ const en = {
     stop: 'Stop',
     stopHint: 'Stop the current message (Esc / Ctrl+C)',
     contextSize: 'Conversation size. Every request of the agent sends all of it again: past 100k, a new agent costs less.',
+    contextShareOf: (tokens: number, full: number) => `${kTokens(tokens)} of the ${kTokens(full)} past which the conversation is summarised (Settings › Token saver).`,
     openFolder: 'Open folder',
     linkIssue: 'Link to an issue',
     editor: 'Editor',
@@ -293,6 +319,11 @@ const en = {
     stopped: 'Stopped',
     turnFailed: 'Turn failed',
     turnFinished: 'Turn finished',
+    turnRequests: (n: number) => `${n} ${n === 1 ? 'request' : 'requests'}`,
+    turnTokens: (tokens: number) => `${mTokens(tokens)} sent`,
+    turnUsage: (share: number) => `${share < 1 ? share.toFixed(1) : Math.round(share)} % of the limit`,
+    turnStatsHint: (subagents: number) =>
+      `Each request sends the whole conversation again; the context is its size at the first and last request.${subagents ? ` Sub-agents: ${mTokens(subagents)}.` : ''}`,
     backgroundRunning: (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'} still running in the background`,
     approveHint: 'Allow the first pending request',
     templates: 'Prompts'
@@ -462,6 +493,9 @@ const en = {
 
   notice: {
     appClosed: 'The app was closed during this turn. Send a message to resume.',
+    turnPaused: (tokens: number, requests: number) =>
+      `Paused: this turn has sent ${mTokens(tokens)} tokens over ${requests} requests, past the budget of a turn. Carry on, or give a narrower instruction.`,
+    resume: 'Carry on',
     linearMoved: (identifier: string, state: string) => `Linear: ${identifier} moved to ${state}.`,
     linearFailed: (identifier: string, reason: string) => `Linear: could not update ${identifier} (${reason}).`,
     limitReached: (time?: string, type?: string) =>
@@ -573,6 +607,8 @@ const en = {
     notGit: 'Not a git repository. Agents will work directly in this folder.',
     useWorktrees: 'One worktree per agent',
     useWorktreesHint: 'Each agent works on its own branch, in a copy of the repository. Off, every agent edits the project folder itself.',
+    connectors: 'claude.ai connectors',
+    connectorsHint: 'Figma, Drive, Canva… Their tools are sent with every request: turn them off where agents never use them.',
     pullBranch: 'Branch to update for new agents',
     pullBranchHint: 'Before a new agent starts, this branch is brought up to date from its remote and the agent branches off it.',
     pullBranchCurrent: 'Current branch of the folder',
@@ -918,7 +954,19 @@ const en = {
     byProject: 'Per project',
     byAgent: 'Per agent',
     none: 'No cost recorded in this period.',
-    note: 'Adds up the turns kept in the history of the agents that still exist.'
+    note: 'Adds up the turns kept in the history of the agents that still exist.',
+    costliest: 'Costliest turns',
+    turnFigures: (requests: number, tokens: number) => `${requests} req. · ${mTokens(tokens)}`,
+    subagentShare: (share: number) => `Sub-agents sent ${share} % of the tokens of these turns.`,
+    advice: 'Spending more than needed',
+    defaultAccount: 'Default login',
+    adviceText: {
+      output_style: (plugin: string) => `The ${plugin} plugin is on: every reply explains and teaches, and is longer for it.`,
+      high_effort: (level: string) => `Effort "${level}" by default: agents started without one think at length before every answer.`,
+      model_switching: () => 'A model picked anew at each turn: every switch starts the prompt cache over.',
+      no_rtk: () => 'Command output goes to Claude in full: install rtk (brew install rtk).',
+      unlimited_parallel: () => 'No limit on agents running at once: several agents spend the same limit together.'
+    }
   },
 
   templates: {
@@ -1136,6 +1184,7 @@ const fr: Dict = {
       general: 'Général',
       appearance: 'Apparence',
       agents: 'Agents',
+      tokens: 'Économie de tokens',
       accounts: 'Comptes Claude',
       notifications: 'Notifications',
       shortcuts: 'Raccourcis',
@@ -1144,6 +1193,25 @@ const fr: Dict = {
     version: 'Version',
     events: 'Me prévenir quand un agent…',
     delivery: 'Réception'
+  },
+  tokenSaver: {
+    title: 'Économie de tokens',
+    hint: "Chaque requête renvoie toute la conversation : ces réglages la gardent petite. Ils s'appliquent aux agents lancés ensuite.",
+    rtk: 'Condenser la sortie des commandes (RTK)',
+    rtkHint: "Les commandes shell passent par RTK, qui garde l'essentiel de leur sortie et retire le bruit. Nécessite rtk (brew install rtk) ; ignoré si tes réglages Claude le lancent déjà.",
+    rtkMissing: "rtk n'est pas installé : brew install rtk",
+    caveman: 'Réponses concises (Caveman)',
+    cavemanHint: 'Claude répond sans remplissage, comme avec le plugin Caveman. Le code, les commits et les pull requests restent rédigés normalement.',
+    compactAt: 'Résumer au-delà de',
+    compactAtHint: "La conversation est résumée quand son contexte dépasse cette taille. Chaque requête la relit en entier : une conversation de 400k coûte quatre fois une de 100k. Auto laisse Claude Code décider, près de la fenêtre complète.",
+    compactAuto: 'Auto',
+    lightSubagents: 'Sous-agents sur Sonnet',
+    lightSubagentsHint: "Les sous-agents qu'un agent Opus ou Fable lance (recherches, revues…) tournent sur Sonnet au lieu du même modèle.",
+    capOutputs: 'Plafonner les longues sorties',
+    capOutputsHint: "Au-delà de 12 000 caractères pour une commande, 10 000 tokens pour un outil MCP, la sortie part dans un fichier : l'agent reçoit un aperçu et le chemin, et lit la suite s'il en a besoin.",
+    turnBudget: 'Mettre un tour en pause après',
+    turnBudgetHint: "Tokens envoyés sur toutes les requêtes d'un tour, sous-agents compris. Au-delà, l'agent s'arrête et t'attend : un seul « go » en a déjà envoyé 27M.",
+    turnBudgetOff: 'Jamais'
   },
   statusbar: {
     working: (n) => `${n} en cours`,
@@ -1231,6 +1299,7 @@ const fr: Dict = {
     stop: 'Arrêter',
     stopHint: 'Annuler le message en cours (Échap / Ctrl+C)',
     contextSize: "Taille de la conversation. Chaque requête de l'agent la renvoie en entier : au-delà de 100k, un nouvel agent coûte moins cher.",
+    contextShareOf: (tokens, full) => `${kTokens(tokens)} sur les ${kTokens(full)} au-delà desquels la conversation est résumée (Réglages › Économie de tokens).`,
     openFolder: 'Ouvrir le dossier',
     linkIssue: 'Lier à une issue',
     editor: 'Éditeur',
@@ -1264,6 +1333,11 @@ const fr: Dict = {
     stopped: 'Arrêté',
     turnFailed: 'Tour en échec',
     turnFinished: 'Tour terminé',
+    turnRequests: (n) => `${n} requête${n > 1 ? 's' : ''}`,
+    turnTokens: (tokens) => `${mTokens(tokens)} envoyés`,
+    turnUsage: (share) => `${share < 1 ? share.toFixed(1) : Math.round(share)} % de la limite`,
+    turnStatsHint: (subagents) =>
+      `Chaque requête renvoie toute la conversation ; le contexte est sa taille à la première et à la dernière requête.${subagents ? ` Sous-agents : ${mTokens(subagents)}.` : ''}`,
     backgroundRunning: (n) => `${n} ${n > 1 ? 'tâches' : 'tâche'} encore en cours en arrière-plan`,
     approveHint: 'Autoriser la première demande en attente',
     templates: 'Prompts'
@@ -1432,6 +1506,9 @@ const fr: Dict = {
 
   notice: {
     appClosed: "L'app a été fermée pendant ce tour. Envoie un message pour reprendre.",
+    turnPaused: (tokens, requests) =>
+      `En pause : ce tour a envoyé ${mTokens(tokens)} tokens en ${requests} requêtes, au-delà du budget d'un tour. Continue, ou donne une consigne plus précise.`,
+    resume: 'Continuer',
     linearMoved: (identifier, state) => `Linear : ${identifier} passée en ${state}.`,
     linearFailed: (identifier, reason) => `Linear : impossible de mettre à jour ${identifier} (${reason}).`,
     limitReached: (time, type) =>
@@ -1543,6 +1620,8 @@ const fr: Dict = {
     notGit: "Ce n'est pas un dépôt git. Les agents travailleront directement dans ce dossier.",
     useWorktrees: 'Un worktree par agent',
     useWorktreesHint: "Chaque agent travaille sur sa propre branche, dans une copie du dépôt. Désactivé, tous les agents modifient directement le dossier du projet.",
+    connectors: 'Connecteurs claude.ai',
+    connectorsHint: 'Figma, Drive, Canva… Leurs outils partent avec chaque requête : coupe-les là où les agents ne s’en servent pas.',
     pullBranch: 'Branche à mettre à jour pour les nouveaux agents',
     pullBranchHint: "Avant qu'un nouvel agent démarre, cette branche est mise à jour depuis son dépôt distant et l'agent part de celle-ci.",
     pullBranchCurrent: 'Branche actuelle du dossier',
@@ -1887,7 +1966,19 @@ const fr: Dict = {
     byProject: 'Par projet',
     byAgent: 'Par agent',
     none: 'Aucun coût enregistré sur cette période.',
-    note: "Additionne les tours gardés dans l'historique des agents qui existent encore."
+    note: "Additionne les tours gardés dans l'historique des agents qui existent encore.",
+    costliest: 'Tours les plus chers',
+    turnFigures: (requests, tokens) => `${requests} req. · ${mTokens(tokens)}`,
+    subagentShare: (share) => `Les sous-agents ont envoyé ${share} % des tokens de ces tours.`,
+    advice: 'Ce qui consomme plus que nécessaire',
+    defaultAccount: 'Connexion par défaut',
+    adviceText: {
+      output_style: (plugin) => `Le plugin ${plugin} est actif : chaque réponse explique et enseigne, et s'allonge d'autant.`,
+      high_effort: (level) => `Effort « ${level} » par défaut : les agents lancés sans effort réfléchissent longuement avant chaque réponse.`,
+      model_switching: () => 'Un modèle choisi à chaque tour : chaque changement repart d’un cache vide.',
+      no_rtk: () => 'La sortie des commandes part en entier chez Claude : installe rtk (brew install rtk).',
+      unlimited_parallel: () => "Aucune limite d'agents en parallèle : plusieurs agents consomment la même limite en même temps."
+    }
   },
 
   templates: {

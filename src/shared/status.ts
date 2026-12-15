@@ -13,7 +13,8 @@ export function nextStatus(prev: FeatureStatus, ev: UiEvent): FeatureStatus {
     case 'permission_resolved':
       return prev === 'waiting' ? 'working' : prev
     case 'result':
-      if (ev.interrupted) return 'idle'
+      // Paused by the budget of a turn: the user has a decision to make.
+      if (ev.interrupted) return ev.stats?.paused ? 'done' : 'idle'
       // A usage-limit rejection also ends the turn with an error result; keep 'limited'.
       if (ev.isError) return prev === 'limited' ? 'limited' : 'error'
       return 'done'

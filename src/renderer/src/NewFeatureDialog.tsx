@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { allTeams, issuePrompt, projectNames } from '../../shared/linear'
 import {
+  DEFAULT_AGENT_EFFORT,
   DEFAULT_AGENT_MODEL,
   PERMISSION_MODES,
   type AgentEffort,
@@ -48,7 +49,7 @@ export function NewFeatureDialog({
   const attachments = useAttachments()
   const [mode, setMode] = useState<PermissionMode>('default')
   const [model, setModel] = useState<AgentModel>(DEFAULT_AGENT_MODEL)
-  const [effort, setEffort] = useState<AgentEffort | null>(null)
+  const [effort, setEffort] = useState<AgentEffort | null>(DEFAULT_AGENT_EFFORT)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [issues, setIssues] = useState<LinearIssue[] | null>(null)

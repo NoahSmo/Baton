@@ -10,8 +10,9 @@ import {
 } from '@anthropic-ai/claude-agent-sdk'
 import { byServer, type ContextUsage } from '../shared/context'
 import { localCommandOutput, type SlashCommandInfo } from '../shared/slashCommands'
-import type { AgentEffort, AgentModel, BackgroundTask, ImageInput, PermissionDecision, PermissionMode, UiEvent } from '../shared/types'
-import { claudeEnv } from './claudeAccount'
+import type { AgentEffort, AgentModel, BackgroundTask, ImageInput, PermissionDecision, PermissionMode, TurnStats, UiEvent } from '../shared/types'
+import { claudeEnv, configDirOf } from './claudeAccount'
+import { agentExtras, getTokenSaver } from './tokenSaver'
 
 const MAX_TOOL_RESULT_CHARS = 20_000
 
@@ -38,7 +39,27 @@ export interface AgentOptions {
   sessionId: string | null
   /** Account whose login the agent runs under. */
   account: string | null
+  /** Whether the claude.ai connectors are loaded; on when omitted. */
+  connectors?: boolean
   emit(out: AgentOutput): void
+}
+
+/** What the turn in progress has cost so far. */
+interface TurnTally extends TurnStats {
+  /** Ids of the responses counted: a response comes as one message per content block. */
+  seen: Set<string>
+  /** Usage windows as they stood when the turn began. */
+  usageAtStart: Map<string, number>
+}
+
+/** Share of a usage window the turn took; the five-hour window first, being the one a turn can visibly move. */
+export function usageTaken(start: Map<string, number>, now: Map<string, number>): number | undefined {
+  for (const type of ['five_hour', ...now.keys()]) {
+    const from = start.get(type)
+    const to = now.get(type)
+    if (from !== undefined && to !== undefined) return Math.max(0, to - from)
+  }
+  return undefined
 }
 
 /** Unbounded queue feeding user messages to a long-lived query. */
@@ -114,6 +135,9 @@ export class AgentSession {
   private compactions = 0
   private compactedFrom: { preTokens: number; postTokens?: number } | null = null
   private contextTokens = 0
+  private turn: TurnTally | null = null
+  /** Last reported share of each usage window, by its type. */
+  private usage = new Map<string, number>()
   /** Live background tasks as the SDK last reported them, and what we know of each one's progress. */
   private bgTasks: { task_id: string; task_type: string; subagent_type?: string; description: string }[] = []
   private bgMeta = new Map<string, { startedAt: number; detail?: string; toolUses?: number }>()
@@ -142,6 +166,15 @@ export class AgentSession {
   send(text: string, images: ImageInput[] = [], compactFirst = false): void {
     if (!this.q) this.start()
     this.interrupted = false
+    this.turn ??= {
+      seen: new Set(),
+      usageAtStart: new Map(this.usage),
+      requests: 0,
+      tokens: 0,
+      subagentTokens: 0,
+      contextFrom: 0,
+      contextTo: 0
+    }
     if (compactFirst) {
       this.compactions++
       this.input!.push({ type: 'user', message: { role: 'user', content: '/compact' }, parent_tool_use_id: null })
@@ -253,10 +286,11 @@ export class AgentSession {
     this.compactedFrom = null
     // A folder missing at start-up is skipped, and reading from it would then ask for permission.
     mkdirSync(this.opts.attachmentsDir, { recursive: true })
+    const extras = agentExtras(configDirOf(this.opts.account), this.model, { connectors: this.opts.connectors })
     this.q = query({
       prompt: this.input,
       options: {
-        env: claudeEnv(this.opts.account),
+        env: { ...claudeEnv(this.opts.account), ...extras.env },
         cwd: this.opts.cwd,
         model: this.model,
         ...(this.effort ? { effort: this.effort } : {}),
@@ -266,8 +300,9 @@ export class AgentSession {
         allowDangerouslySkipPermissions: true,
         ...(this.sessionId ? { resume: this.sessionId } : {}),
         includePartialMessages: true,
-        systemPrompt: { type: 'preset', preset: 'claude_code' },
+        systemPrompt: { type: 'preset', preset: 'claude_code', ...(extras.appendSystemPrompt ? { append: extras.appendSystemPrompt } : {}) },
         settingSources: ['user', 'project', 'local'],
+        ...(extras.settings ? { settings: extras.settings } : {}),
         canUseTool: (toolName, input, { suggestions, decisionReason, signal }) =>
           this.askPermission(toolName, input, suggestions, decisionReason, signal)
       }
@@ -329,6 +364,7 @@ export class AgentSession {
       }
       this.denyAllPending('The session ended.')
       this.setStream('')
+      this.turn = null
       this.bgTasks = []
       this.bgMeta.clear()
       this.emitBackground()
@@ -402,6 +438,7 @@ export class AgentSession {
       }
 
       case 'assistant': {
+        this.tally(m.message.id, m.message.usage, Boolean(m.parent_tool_use_id))
         // Sub-agent chatter stays out of the feature transcript.
         if (m.parent_tool_use_id) return
         const usage = m.message.usage
@@ -464,12 +501,14 @@ export class AgentSession {
           this.opts.emit({ type: 'compacted', ok: Boolean(from), ...from, costUsd: turnCostUsd })
           return
         }
+        const stats = this.turnStats()
         emit({
           kind: 'result',
           isError: m.is_error,
           interrupted: this.interrupted,
           text: m.subtype === 'success' ? m.result : m.errors.join('\n'),
-          turnCostUsd
+          turnCostUsd,
+          ...(stats ? { stats } : {})
         })
         this.interrupted = false
         return
@@ -477,6 +516,12 @@ export class AgentSession {
 
       case 'rate_limit_event': {
         const info = m.rate_limit_info
+        if (info.utilization !== undefined) {
+          const type = info.rateLimitType ?? ''
+          // A process's first report comes during its first turn: the turn is measured from there.
+          if (this.turn && !this.turn.usageAtStart.has(type)) this.turn.usageAtStart.set(type, info.utilization)
+          this.usage.set(type, info.utilization)
+        }
         emit({
           kind: 'rate_limit',
           status: info.status,
@@ -488,4 +533,47 @@ export class AgentSession {
       }
     }
   }
+
+  /**
+   * Counts a response towards the turn, and stops a turn past its budget: an
+   * agent left to itself can go through hundreds of requests on one message.
+   */
+  private tally(id: string, usage: { input_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null } | undefined, subagent: boolean): void {
+    const turn = this.turn
+    if (!turn || !usage || turn.seen.has(id)) return
+    turn.seen.add(id)
+    const sent = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0)
+    turn.requests++
+    turn.tokens += sent
+    if (subagent) turn.subagentTokens += sent
+    else {
+      turn.contextFrom ||= sent
+      turn.contextTo = sent
+    }
+    const budget = getTokenSaver().turnBudget
+    if (budget > 0 && turn.tokens >= budget && !turn.paused && !this.interrupted) {
+      turn.paused = true
+      this.opts.emit({ type: 'event', event: { kind: 'notice', notice: { code: 'turn_paused', tokens: turn.tokens, requests: turn.requests } } })
+      void this.interrupt()
+    }
+  }
+
+  /** The finished turn's figures; the next message starts a new count. */
+  private turnStats(): TurnStats | null {
+    const turn = this.turn
+    this.turn = null
+    if (!turn || !turn.requests) return null
+    const usage = usageTaken(turn.usageAtStart, this.usage)
+    return {
+      requests: turn.requests,
+      tokens: turn.tokens,
+      subagentTokens: turn.subagentTokens,
+      contextFrom: turn.contextFrom,
+      contextTo: turn.contextTo,
+      // Nothing reported since the turn began says nothing of what it took.
+      ...(usage ? { usage } : {}),
+      ...(turn.paused ? { paused: true } : {})
+    }
+  }
+
 }

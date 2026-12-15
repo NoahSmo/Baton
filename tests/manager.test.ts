@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -349,6 +349,24 @@ describe('several accounts', () => {
     setAccounts([], null)
   })
 
+  it('summarises a big conversation before the next account takes it over, its cache having none of it', () => {
+    const home = mkdtempSync(join(tmpdir(), 'baton-accounts-'))
+    const [from, to] = [join(home, 'from'), join(home, 'to')]
+    mkdirSync(join(from, 'projects', 'a'), { recursive: true })
+    writeFileSync(join(from, 'projects', 'a', 's.jsonl'), '{}\n')
+    setAccounts([{ id: 'x', name: 'X', configDir: from }, { id: 'w', name: 'Work', configDir: to }], 'x')
+    const { store, manager, add } = setup(0)
+    store.updateProject({ ...store.getProject('p')!, accountIds: ['x', 'w'] })
+    add('a', { sessionId: 's', contextTokens: 150_000 })
+    // Inserting leaves the account out: it is set as an update.
+    store.updateFeature({ ...store.getFeature('a')!, accountId: 'x' })
+    manager.send('a', 'go')
+    reject('a')
+    expect(store.getFeature('a')).toMatchObject({ accountId: 'w', sessionId: 's' })
+    expect(sent.map((s) => s.compactFirst)).toEqual([false, true])
+    setAccounts([], null)
+  })
+
   it('keeps a pinned project on its own accounts', () => {
     setAccounts([{ id: 'w', name: 'Work', configDir: '/nowhere' }], null)
     const { store, manager, add } = setup(0)
@@ -420,5 +438,17 @@ describe('organising agents', () => {
     expect(turns).toHaveLength(1)
     expect(turns[0]).toMatchObject({ featureId: 'a', costUsd: 0.25 })
     expect(manager.turnCosts()).toEqual(turns)
+  })
+
+  it('keeps the figures and the prompt of each counted turn', () => {
+    const { store, add } = setup()
+    add('a')
+    store.appendEvent('a', { kind: 'user', text: 'first' })
+    store.appendEvent('a', { kind: 'user', text: 'go' })
+    const stats = { requests: 73, tokens: 26_800_000, subagentTokens: 1_000_000, contextFrom: 300_000, contextTo: 415_000 }
+    store.appendEvent('a', { kind: 'result', isError: false, interrupted: false, text: '', turnCostUsd: 3, stats })
+    expect(store.listTurnCosts()).toEqual([
+      expect.objectContaining({ featureId: 'a', costUsd: 3, requests: 73, tokens: 26_800_000, subagentTokens: 1_000_000, prompt: 'go' })
+    ])
   })
 })

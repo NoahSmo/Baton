@@ -1,7 +1,8 @@
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { gitStatus } from './git'
 import { git, gitRaw } from './worktree'
-import { claudeEnv } from './claudeAccount'
+import { claudeEnv, getActiveConfigDir } from './claudeAccount'
+import { lightQueryOptions } from './tokenSaver'
 
 /** A diff past this is cut: the start of it says what the commit is about. */
 const MAX_DIFF_CHARS = 30_000
@@ -78,7 +79,8 @@ export async function draftCommitMessage(root: string, paths: string[], abort: A
       allowedTools: readOnly,
       maxTurns: 10,
       persistSession: false,
-      systemPrompt: { type: 'preset', preset: 'claude_code' },
+      // The full Claude Code prompt, plugins and connectors would ride along with every request.
+      ...lightQueryOptions(getActiveConfigDir()),
       // The user's settings carry how they reach Claude; the project's own have no say here.
       settingSources: ['user'],
       outputFormat: { type: 'json_schema', schema: SCHEMA }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayKey, summarizeUsage } from '../src/shared/usage'
+import { costliestTurns, dayKey, summarizeUsage } from '../src/shared/usage'
 import { findOccurrences } from '../src/shared/search'
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime()
@@ -51,5 +51,21 @@ describe('findOccurrences', () => {
     expect(findOccurrences('aaaa', 'aa')).toEqual([0, 2])
     expect(findOccurrences('abc', '')).toEqual([])
     expect(findOccurrences('abc', 'x')).toEqual([])
+  })
+})
+
+describe('costliest turns', () => {
+  it('ranks the turns of the period and measures the sub-agents part', () => {
+    const now = at(2026, 12, 15)
+    const turns = [
+      { featureId: 'f1', at: at(2026, 12, 14), costUsd: 0.5, requests: 10, tokens: 1_000_000, subagentTokens: 250_000, prompt: 'go' },
+      { featureId: 'f1', at: at(2026, 12, 15), costUsd: 2, requests: 70, tokens: 3_000_000, subagentTokens: 750_000 },
+      { featureId: 'f2', at: at(2026, 12, 15), costUsd: 1 },
+      { featureId: 'f2', at: at(2026, 11, 1), costUsd: 9 }
+    ]
+    const { turns: top, subagentShare } = costliestTurns(turns, now, 7, 2)
+    expect(top.map((t) => t.costUsd)).toEqual([2, 1])
+    expect(subagentShare).toBe(25)
+    expect(costliestTurns([{ featureId: 'f1', at: now, costUsd: 1 }], now, 7).subagentShare).toBeNull()
   })
 })

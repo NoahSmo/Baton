@@ -60,6 +60,7 @@ export function ProjectDialog({ project, linear, covered = false, onClose, onMan
   const [labelFilter, setLabelFilter] = useState('')
   const [linearError, setLinearError] = useState('')
   const [worktrees, setWorktrees] = useState(project?.worktrees ?? true)
+  const [connectors, setConnectors] = useState(project?.connectors ?? true)
   const [pullBranch, setPullBranch] = useState<string | null>(project?.pullBranch ?? null)
   const [branches, setBranches] = useState<GitBranch[]>([])
   const [accountIds, setAccountIds] = useState<string[]>(project?.accountIds ?? [])
@@ -135,7 +136,7 @@ export function ProjectDialog({ project, linear, covered = false, onClose, onMan
     setBusy(true)
     setError('')
     try {
-      const patch = { name, color, image, linearProjects: chosen, worktrees, pullBranch, accountIds }
+      const patch = { name, color, image, linearProjects: chosen, worktrees, pullBranch, accountIds, connectors }
       onSaved(
         project
           ? await window.api.updateProject(project.id, patch)
@@ -305,6 +306,16 @@ export function ProjectDialog({ project, linear, covered = false, onClose, onMan
               </>
             )}
           </section>
+
+          <div className="settings-card">
+            <label className="settings-row">
+              <span className="settings-label">
+                <span>{t.project.connectors}</span>
+                <span className="settings-hint">{t.project.connectorsHint}</span>
+              </span>
+              <input type="checkbox" className="switch" role="switch" checked={connectors} onChange={(e) => setConnectors(e.target.checked)} />
+            </label>
+          </div>
 
           {/* Only a git repository can host worktrees; the main process refuses them for any other folder. */}
           {(project || repo?.isGit) && (

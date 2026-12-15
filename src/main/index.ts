@@ -4,7 +4,8 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, join } from 'node:path'
-import { configDirOf, setAccounts } from './claudeAccount'
+import { accountKeys, accountName, configDirOf, setAccounts } from './claudeAccount'
+import { findOnPath, setTokenSaver, usageAdvice } from './tokenSaver'
 import { setLinuxDesktopIcon } from './linuxIcon'
 import { accountStatus, loginAccount } from './claudeLogin'
 import { fetchClaudeUsage } from './claudeUsage'
@@ -13,6 +14,7 @@ import { DICTS, LANGS, langFromLocale, type Lang } from '../shared/i18n'
 import { normalizePrefs, shouldNotify } from '../shared/notifications'
 import { formatReset } from '../shared/time'
 import { DEFAULT_THEME, sanitizeThemes, themeById, type Theme } from '../shared/themes'
+import { normalizeTokenSaver, type TokenSaver } from '../shared/tokenSaver'
 import {
   AGENT_EFFORTS,
   AGENT_MODELS,
@@ -60,6 +62,7 @@ import {
   type UsageWindow
 } from '../shared/types'
 import { readImageUrl, storedFilePath } from './attachments'
+import { shrinkAttachments } from './imageShrink'
 import { createEntry, fileMtime, FileWatchers, listDir, readTextFile, renameEntry, resolveInside, writeTextFile } from './files'
 import { commitFiles, gitDirOf, gitLog, headContent, mergePreview } from './git'
 import { draftHandoff } from './handoff'
@@ -126,6 +129,7 @@ const t = () => DICTS[lang]
 let maxRunning = DEFAULT_MAX_RUNNING
 let autoContinue = false
 let removeWorktreeOnArchive = false
+let tokenSaver: TokenSaver = normalizeTokenSaver(undefined)
 /** Off by default: a merged branch may well be worked on further. */
 let autoRemoveMerged = false
 let theme: Theme = DEFAULT_THEME
@@ -662,10 +666,12 @@ function registerIpc(): void {
     manager.setProjectTemplates(id, templates)
   )
 
-  ipcMain.handle('feature:create', (_e, input: CreateFeatureInput) => manager.createFeature(input))
+  ipcMain.handle('feature:create', (_e, input: CreateFeatureInput) =>
+    manager.createFeature({ ...input, attachments: shrinkAttachments(input.attachments) })
+  )
   ipcMain.handle('feature:events', (_e, id: string) => manager.getEvents(id))
   ipcMain.handle('feature:send', (_e, id: string, text: string, attachments?: MessageAttachments) =>
-    manager.send(id, text, attachments)
+    manager.send(id, text, shrinkAttachments(attachments))
   )
   ipcMain.handle('feature:attachmentUrl', (_e, id: string, name: string) =>
     readImageUrl(manager.attachmentsDir(id), name)
@@ -770,6 +776,19 @@ function registerIpc(): void {
     manager.removeWorktreeOnArchive = removeWorktreeOnArchive
     writeSettings({ removeWorktreeOnArchive })
   })
+  ipcMain.handle('settings:tokenSaver', () => tokenSaver)
+  ipcMain.handle('settings:setTokenSaver', (_e, next: TokenSaver) => {
+    tokenSaver = normalizeTokenSaver(next)
+    setTokenSaver(tokenSaver)
+    writeSettings({ tokenSaver })
+  })
+  ipcMain.handle('settings:rtkInstalled', () => findOnPath('rtk') !== null)
+  ipcMain.handle('usage:advice', () =>
+    usageAdvice(
+      accountKeys().map((key) => ({ name: accountName(key), configDir: configDirOf(key) })),
+      maxRunning
+    )
+  )
   ipcMain.handle('settings:maxRunning', () => maxRunning)
   ipcMain.handle('settings:setMaxRunning', (_e, max: number) => {
     if (!Number.isInteger(max) || max < 0) return
@@ -1064,6 +1083,8 @@ void app.whenReady().then(() => {
   maxRunning = loadMaxRunning()
   autoContinue = readSettings().autoContinue === true
   removeWorktreeOnArchive = readSettings().removeWorktreeOnArchive === true
+  tokenSaver = normalizeTokenSaver(readSettings().tokenSaver)
+  setTokenSaver(tokenSaver)
   autoRemoveMerged = readSettings().autoRemoveMerged === true
   notificationPrefs = normalizePrefs(readSettings().notifications)
   claudeAccounts = normalizeAccounts(readSettings().claudeAccounts, readSettings().activeClaudeAccount)

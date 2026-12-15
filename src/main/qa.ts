@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import type { Lang } from '../shared/i18n'
-import { claudeEnv } from './claudeAccount'
+import { claudeEnv, getActiveConfigDir } from './claudeAccount'
+import { lightQueryOptions } from './tokenSaver'
 
 /** Output past this is cut from its start: a failure is reported last. */
 const MAX_OUTPUT_CHARS = 20_000
@@ -104,7 +105,8 @@ export async function recapRun(cwd: string, lang: Lang, feature: string, command
       tools: [],
       maxTurns: 2,
       persistSession: false,
-      systemPrompt: { type: 'preset', preset: 'claude_code' },
+      // The full Claude Code prompt, plugins and connectors would ride along with every request.
+      ...lightQueryOptions(getActiveConfigDir()),
       // The user's settings carry how they reach Claude; the project's own have no say here.
       settingSources: ['user'],
       outputFormat: { type: 'json_schema', schema: SCHEMA }

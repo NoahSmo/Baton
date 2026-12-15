@@ -1,7 +1,8 @@
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import type { Lang } from '../shared/i18n'
 import type { LaunchSuggestion } from '../shared/types'
-import { claudeEnv } from './claudeAccount'
+import { claudeEnv, getActiveConfigDir } from './claudeAccount'
+import { lightQueryOptions } from './tokenSaver'
 
 const MAX_SUGGESTIONS = 8
 
@@ -66,7 +67,8 @@ export async function suggestCommands(cwd: string, lang: Lang, abort: AbortContr
       allowedTools: readOnly,
       maxTurns: 30,
       persistSession: false,
-      systemPrompt: { type: 'preset', preset: 'claude_code' },
+      // The full Claude Code prompt, plugins and connectors would ride along with every request.
+      ...lightQueryOptions(getActiveConfigDir()),
       // The user's settings carry how they reach Claude; the project's own have no say here.
       settingSources: ['user'],
       outputFormat: { type: 'json_schema', schema: SCHEMA }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Feature, Project, TurnCost } from '../../shared/types'
-import { summarizeUsage, type CostRow } from '../../shared/usage'
+import { costliestTurns, summarizeUsage, type CostRow } from '../../shared/usage'
+import type { UsageAdvice } from '../../shared/tokenSaver'
 import { formatUsd } from '../../shared/format'
 import { useT } from './i18n'
 import { DialogClose } from './DialogClose'
@@ -18,13 +19,22 @@ export function UsageDialog({ projects, features, onClose }: Props) {
   const t = useT()
   const [turns, setTurns] = useState<TurnCost[] | null>(null)
   const [days, setDays] = useState<(typeof PERIODS)[number]>(14)
+  const [advice, setAdvice] = useState<UsageAdvice[]>([])
 
   useEffect(() => {
     void window.api.turnCosts().then(setTurns)
+    void window.api.usageAdvice().then(setAdvice)
   }, [])
 
   const summary = useMemo(() => summarizeUsage(turns ?? [], features, projects, Date.now(), days), [turns, features, projects, days])
   const peak = Math.max(0.0001, ...summary.byDay.map((d) => d.costUsd))
+  const costliest = useMemo(() => costliestTurns(turns ?? [], Date.now(), days), [turns, days])
+  const featureTitle = (id: string) => features.find((f) => f.id === id)?.title ?? ''
+  const adviceLine = (a: UsageAdvice) => {
+    const text =
+      a.code === 'output_style' ? t.usage.adviceText.output_style(a.plugin) : a.code === 'high_effort' ? t.usage.adviceText.high_effort(a.level) : t.usage.adviceText[a.code]()
+    return a.code === 'unlimited_parallel' ? text : `${a.account ?? t.usage.defaultAccount} · ${text}`
+  }
 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -61,6 +71,34 @@ export function UsageDialog({ projects, features, onClose }: Props) {
             </div>
             <Rows title={t.usage.byProject} rows={summary.byProject} total={summary.totalUsd} />
             <Rows title={t.usage.byAgent} rows={summary.byFeature.slice(0, 10)} total={summary.totalUsd} />
+            {costliest.turns.length > 0 && (
+              <>
+                <h3 className="usage-title">{t.usage.costliest}</h3>
+                <div className="usage-rows">
+                  {costliest.turns.map((turn) => (
+                    <div key={`${turn.featureId}-${turn.at}`} className="usage-row usage-turn">
+                      <span className="usage-name" title={turn.prompt ?? featureTitle(turn.featureId)}>
+                        {turn.prompt ? `« ${turn.prompt.split('\n')[0]} »` : featureTitle(turn.featureId)}
+                        <span className="hint"> · {featureTitle(turn.featureId)}</span>
+                      </span>
+                      <span className="num hint">{turn.requests ? t.usage.turnFigures(turn.requests, turn.tokens ?? 0) : ''}</span>
+                      <span className="num">{formatUsd(turn.costUsd)}</span>
+                    </div>
+                  ))}
+                </div>
+                {costliest.subagentShare !== null && <p className="hint">{t.usage.subagentShare(costliest.subagentShare)}</p>}
+              </>
+            )}
+          </>
+        )}
+        {advice.length > 0 && (
+          <>
+            <h3 className="usage-title">{t.usage.advice}</h3>
+            <ul className="usage-advice">
+              {advice.map((a, i) => (
+                <li key={i}>{adviceLine(a)}</li>
+              ))}
+            </ul>
           </>
         )}
         <p className="hint">{t.usage.note}</p>

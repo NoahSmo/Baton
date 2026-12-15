@@ -73,3 +73,18 @@ export function summarizeUsage(
     totalUsd: total
   }
 }
+
+/** The most expensive turns of the last `days` days, and how much of what turns sent came from sub-agents. */
+export function costliestTurns(turns: TurnCost[], now: number, days: number, count = 8): { turns: TurnCost[]; subagentShare: number | null } {
+  const since = new Date(now)
+  since.setDate(since.getDate() - (days - 1))
+  since.setHours(0, 0, 0, 0)
+  const recent = turns.filter((turn) => turn.at >= since.getTime())
+  const counted = recent.filter((turn) => turn.tokens)
+  const tokens = counted.reduce((sum, turn) => sum + (turn.tokens ?? 0), 0)
+  const subagents = counted.reduce((sum, turn) => sum + (turn.subagentTokens ?? 0), 0)
+  return {
+    turns: [...recent].sort((a, b) => b.costUsd - a.costUsd).slice(0, count),
+    subagentShare: tokens ? Math.round((subagents / tokens) * 100) : null
+  }
+}
