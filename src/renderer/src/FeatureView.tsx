@@ -412,23 +412,30 @@ export function FeatureView({
             </button>
           </div>
           {/* Applies at once, to the turn in progress too. */}
-          <div className="composer-modes" role="group" aria-label={t.newFeature.permissions}>
-            <span>{t.newFeature.permissions}</span>
-            {PERMISSION_MODES.map((mode) => (
-              <button
-                key={mode}
-                className={`filter ${mode}${feature.permissionMode === mode ? ' selected' : ''}`}
-                aria-pressed={feature.permissionMode === mode}
-                title={t.modes[mode].hint}
-                onClick={() => void window.api.setPermissionMode(feature.id, mode)}
-              >
-                {t.modes[mode].label}
-              </button>
-            ))}
-            <span className="composer-modes-sep">{t.newFeature.model}</span>
-            <ModelPicker value={feature.agentModel} above onChange={(model) => void window.api.setAgentModel(feature.id, model)} />
-            <span className="composer-modes-sep">{t.newFeature.effort}</span>
-            <EffortPicker value={feature.agentEffort} above onChange={(effort) => void window.api.setAgentEffort(feature.id, effort)} />
+          <div className="composer-modes">
+            {/* Each label stays on the same line as what it names when the row wraps. */}
+            <span className="composer-field" role="group" aria-label={t.newFeature.permissions}>
+              <span className="composer-field-label">{t.newFeature.permissions}</span>
+              {PERMISSION_MODES.map((mode) => (
+                <button
+                  key={mode}
+                  className={`filter ${mode}${feature.permissionMode === mode ? ' selected' : ''}`}
+                  aria-pressed={feature.permissionMode === mode}
+                  title={t.modes[mode].hint}
+                  onClick={() => void window.api.setPermissionMode(feature.id, mode)}
+                >
+                  {t.modes[mode].label}
+                </button>
+              ))}
+            </span>
+            <span className="composer-field">
+              <span className="composer-field-label">{t.newFeature.model}</span>
+              <ModelPicker value={feature.agentModel} above onChange={(model) => void window.api.setAgentModel(feature.id, model)} />
+            </span>
+            <span className="composer-field">
+              <span className="composer-field-label">{t.newFeature.effort}</span>
+              <EffortPicker value={feature.agentEffort} above onChange={(effort) => void window.api.setAgentEffort(feature.id, effort)} />
+            </span>
           </div>
         </footer>
         </>

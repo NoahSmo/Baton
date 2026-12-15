@@ -588,9 +588,21 @@ kbd {
 .sidebar-title {
   font-weight: 600;
   font-size: var(--fs-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--muted);
+}
+
+.sidebar-section-actions button.icon {
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.sidebar-section-actions button.icon:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: transparent;
+  color: var(--text);
 }
 
 button.icon {
@@ -832,15 +844,17 @@ button.icon {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-top: 14px;
-  padding: 12px;
+  gap: var(--sp-5);
+  margin-top: var(--sp-4);
+  padding: 12px 14px;
+  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--r-lg);
 }
 
 .launch-auto .hint {
-  margin-top: 4px;
+  margin: 0;
+  line-height: 1.5;
 }
 
 .launch-auto button {
@@ -1016,6 +1030,7 @@ button.link:hover:not(:disabled) {
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  container: feature / inline-size;
 }
 
 .feature-head {
@@ -1486,17 +1501,20 @@ button.link:hover:not(:disabled) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px 16px;
   font-size: var(--fs-xs);
   color: var(--muted);
 }
 
-.composer-modes > span {
-  margin-right: 4px;
+.composer-field {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 
-.composer-modes > .composer-modes-sep {
-  margin-left: 12px;
+.composer-field-label {
+  margin-right: 4px;
 }
 
 .feature-meta .num.heavy {
@@ -1731,7 +1749,7 @@ button.attach:hover:not(:disabled) {
 }
 
 /* The buttons of a dialog sit on their own bar, so the way out is always in the same place. */
-.dialog > .dialog-actions:not(.settings-foot) {
+.dialog > .dialog-actions {
   margin: 22px calc(var(--dialog-pad) * -1) calc(var(--dialog-pad) * -1);
   padding: 12px var(--dialog-pad);
   background: color-mix(in srgb, var(--bg) 55%, var(--panel));
@@ -3564,7 +3582,7 @@ button.toggled:hover:not(:disabled) {
 
 .model-item {
   white-space: normal;
-  padding: 7px 10px;
+  padding: 8px 10px;
 }
 
 .model-item.current {
@@ -3578,8 +3596,14 @@ button.toggled:hover:not(:disabled) {
   min-width: 0;
 }
 
+.model-name {
+  font-weight: 500;
+}
+
 .model-hint {
+  margin-top: 1px;
   font-size: var(--fs-xs);
+  line-height: 1.45;
   color: var(--muted);
 }
 
@@ -3997,9 +4021,13 @@ details.archive > summary {
 
 .template-row {
   display: grid;
-  grid-template-columns: 140px 1fr auto;
-  gap: 6px;
+  grid-template-columns: 150px 1fr auto;
+  gap: 8px;
   align-items: start;
+}
+
+.template-row button.icon-button {
+  margin-top: 6px;
 }
 
 .template-row textarea {
@@ -4057,45 +4085,125 @@ a.git-action:hover {
   border-color: var(--border-strong);
 }
 
-/* Settings */
+/* Settings: sections listed on the left, the chosen one on the right. */
 
 .dialog.settings-dialog {
-  width: 560px;
-  max-height: calc(100vh - 60px);
+  flex-direction: row;
+  width: 800px;
+  height: min(620px, calc(100vh - 60px));
+  max-height: none;
   padding: 0;
+  overflow: hidden;
 }
 
-.settings-dialog h2 {
-  margin: 0;
-  padding: var(--sp-5) var(--sp-6) var(--sp-4);
-}
-
-.settings-body {
-  flex: 1;
-  min-height: 0;
+.settings-nav {
+  flex: none;
+  width: 208px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: 19px var(--sp-3) var(--sp-5);
   overflow-y: auto;
-  padding: 0 var(--sp-6) var(--sp-4);
+  background: color-mix(in srgb, var(--bg) 55%, var(--panel));
+  border-right: 1px solid var(--border);
 }
 
-.settings-section + .settings-section {
-  margin-top: var(--sp-5);
+.dialog .settings-nav h2 {
+  margin: 0;
+  padding: 2px var(--sp-3) var(--sp-4);
 }
 
-.settings-title {
-  margin: 0 0 var(--sp-3);
+.settings-nav [role='tablist'] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px var(--sp-3);
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  text-align: left;
+}
+
+.settings-tab:active:not(:disabled) {
+  scale: 1;
+}
+
+.settings-tab:hover:not(:disabled, .selected) {
+  background: var(--hover);
+  border-color: transparent;
+  color: var(--text);
+}
+
+.settings-tab.selected,
+.settings-tab.selected:hover:not(:disabled) {
+  background: var(--raised);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.settings-tab.selected .icon-svg {
+  color: var(--accent);
+}
+
+.settings-count {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  text-align: center;
+}
+
+.settings-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: 19px var(--sp-6) var(--sp-6);
+  overflow-y: auto;
+}
+
+.settings-pane-title {
+  margin: 2px 0 0;
+  padding-right: 36px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.settings-group {
+  margin: var(--sp-2) 0 calc(var(--sp-2) * -1);
+  color: var(--muted);
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--muted);
 }
 
-.settings-section > .hint {
-  margin: 0 0 var(--sp-2);
+.settings-lede {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
 
 .settings-card {
+  flex: none;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
+  overflow: hidden;
 }
 
 .dialog .settings-row,
@@ -4103,15 +4211,17 @@ a.git-action:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-4);
-  min-height: 38px;
+  gap: var(--sp-5);
+  min-height: 44px;
   margin: 0;
-  padding: var(--sp-2) var(--sp-4);
+  padding: 10px 14px;
   color: var(--text);
   font-size: var(--fs-md);
+  font-weight: 400;
 }
 
-.settings-row + .settings-row {
+.settings-row + .settings-row,
+.settings-card > * + .settings-row {
   border-top: 1px solid var(--border);
 }
 
@@ -4119,16 +4229,237 @@ a.git-action:hover {
   cursor: pointer;
 }
 
-.settings-empty {
-  margin: 0;
-  padding: var(--sp-3) var(--sp-4);
+.settings-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
 }
 
-.settings-foot {
-  align-items: center;
+.settings-hint {
   margin: 0;
-  padding: var(--sp-4) var(--sp-6);
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.settings-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-actions {
+  display: flex;
+  flex: none;
+  gap: var(--sp-2);
+}
+
+.settings-row .lang-switch button {
+  padding: 3px 10px;
+}
+
+.settings-row > button,
+.settings-actions button {
+  white-space: nowrap;
+}
+
+.settings-empty {
+  margin: 0;
+  padding: 14px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.settings-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.dialog .settings-add label {
+  margin: 0;
+}
+
+.settings-add-row {
+  display: flex;
+  gap: var(--sp-3);
+}
+
+.settings-add-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-add-row button {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Claude accounts: who each one is logged in as, and which one goes first. */
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  min-height: 58px;
+  padding: 10px 14px;
+}
+
+.account-row + .account-row {
   border-top: 1px solid var(--border);
+}
+
+.account-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.account-row.active .account-avatar {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+
+.account-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.account-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  font-weight: 500;
+}
+
+.account-name-text,
+.account-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-badge {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.account-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.account-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.account-status.on .account-dot {
+  background: var(--green);
+}
+
+.account-status.busy .account-dot {
+  background: var(--amber);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.account-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.account-actions button {
+  white-space: nowrap;
+}
+
+button.icon-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+button.icon-button:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: transparent;
+  color: var(--text);
+}
+
+button.icon-button.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  color: var(--red);
+}
+
+/* A narrow window puts the sections on a row above the settings. */
+@media (max-width: 760px) {
+  .dialog.settings-dialog {
+    flex-direction: column;
+  }
+
+  .settings-nav {
+    width: auto;
+    padding: var(--sp-4) var(--sp-4) var(--sp-3);
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .settings-nav [role='tablist'] {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .settings-tab {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .settings-pane-title {
+    display: none;
+  }
+}
+
+kbd {
+  font: 11px var(--mono);
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  color: var(--muted);
 }
 
 .switch {
@@ -4170,27 +4501,6 @@ a.git-action:hover {
 .switch:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-kbd {
-  font: 11px var(--mono);
-  padding: 1px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-sm);
-  background: var(--raised);
-  color: var(--muted);
-}
-
-.trash-row {
-  gap: var(--sp-2);
-}
-
-.trash-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Usage overview */
@@ -4739,11 +5049,8 @@ kbd {
   max-width: 680px;
 }
 
-.qa-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0 8px;
+.qa-settings {
+  margin-top: var(--sp-4);
 }
 
 .qa-reports-title {
@@ -4844,10 +5151,9 @@ kbd {
   cursor: pointer;
 }
 
+/* The same tint as a hovered menu item, so every list in the app marks its current row alike. */
 .palette-item.active {
-  background: var(--accent);
-  color: var(--accent-text);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .palette-label {
@@ -4865,8 +5171,7 @@ kbd {
 }
 
 .palette-item.active .palette-hint {
-  color: inherit;
-  opacity: 0.75;
+  color: var(--text);
 }
 
 .palette-none {
@@ -5155,6 +5460,23 @@ button.kanban-card {
   color: var(--red);
 }
 
+/* A conversation squeezed by the side panels puts its title on a line of its own, instead of letting the
+   view switch and the numbers cover it. */
+@container feature (max-width: 620px) {
+  .feature-head {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .feature-head-main {
+    flex-basis: 100%;
+  }
+
+  .feature-stats {
+    margin-left: auto;
+  }
+}
+
 .view-switch {
   display: flex;
   flex: none;
@@ -5217,7 +5539,7 @@ button.kanban-card {
 
 .project-dialog h2 {
   margin: 0;
-  padding: var(--sp-5) var(--sp-6) var(--sp-4);
+  padding: 21px var(--sp-6) var(--sp-4);
 }
 
 .project-body {
@@ -5245,6 +5567,77 @@ button.kanban-card {
   margin: 0;
   color: var(--text);
   cursor: pointer;
+}
+
+/* Each part of the project settings: a short title, then its fields. */
+.project-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.project-section h3,
+.project-section-head h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.project-section h3 label {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.project-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+}
+
+.project-section-state {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.project-section-head button.link {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+}
+
+.project-section > .hint {
+  margin: 0;
+}
+
+.dialog .settings-row label {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 400;
+}
+
+.dialog .settings-row.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-3);
+}
+
+.dialog label.account-pick {
+  gap: var(--sp-4);
+  min-height: 52px;
+}
+
+.account-pick .account-avatar {
+  width: 28px;
+  height: 28px;
+}
+
+.account-pick:has(.switch:checked) .account-avatar {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
 }
 
 .project-ident {
@@ -5396,8 +5789,8 @@ button.kanban-card {
 
 .dialog-close {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 19px;
+  right: 16px;
   z-index: 1;
   display: grid;
   place-items: center;
@@ -5425,7 +5818,6 @@ button.kanban-card {
   padding-right: 30px;
 }
 
-.settings-dialog h2,
 .project-dialog h2 {
   padding-right: calc(var(--sp-6) + 24px);
 }
@@ -5750,7 +6142,7 @@ button.kanban-card {
     .sidebar-title,
     .stat-label,
     .status-pill,
-    .composer-modes > span,
+    .composer-field-label,
     .feature-row-status,
     .credit-label,
     .rail-name,

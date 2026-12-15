@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } 
 import {
   PROJECT_COLORS,
   type ClaudeAccount,
+  type ClaudeAccountStatus,
   type GitBranch,
   type LinearProject,
   type LinearProjectLink,
@@ -20,7 +21,11 @@ interface Props {
   /** Present when editing; absent when creating. */
   project?: Project
   linear: LinearStatus
+  /** Another dialog is open on top: Escape is theirs, and the accounts are read again once they close. */
+  covered?: boolean
   onClose(): void
+  /** Opens the settings on the Claude accounts. */
+  onManageAccounts(): void
   onSaved(project: Project): void
   /** The picked folder already belongs to a project: show that one instead. */
   onExisting(projectId: string): void
@@ -41,7 +46,7 @@ async function toAvatar(file: File): Promise<string> {
   return canvas.toDataURL('image/png')
 }
 
-export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }: Props) {
+export function ProjectDialog({ project, linear, covered = false, onClose, onManageAccounts, onSaved, onExisting }: Props) {
   const t = useT()
   const [repo, setRepo] = useState<RepoInfo | null>(null)
   const [name, setName] = useState(project?.name ?? '')
@@ -59,14 +64,22 @@ export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }:
   const [branches, setBranches] = useState<GitBranch[]>([])
   const [accountIds, setAccountIds] = useState<string[]>(project?.accountIds ?? [])
   const [accounts, setAccounts] = useState<ClaudeAccount[]>([])
+  const [accountStatus, setAccountStatus] = useState<Record<string, ClaudeAccountStatus>>({})
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    void window.api.getClaudeAccounts().then((a) => setAccounts(a.accounts))
-  }, [])
+    if (covered) return
+    void window.api.getClaudeAccounts().then((a) => {
+      setAccounts(a.accounts)
+      // An account removed meanwhile no longer counts among the ticked ones.
+      const known = new Set([DEFAULT_ACCOUNT, ...a.accounts.map((x) => x.id)])
+      setAccountIds((ids) => ids.filter((id) => known.has(id)))
+      for (const key of known) void window.api.claudeAccountStatus(key).then((status) => setAccountStatus((all) => ({ ...all, [key]: status })))
+    })
+  }, [covered])
 
   const repoPath = project?.path ?? repo?.path
   const isGit = project ? true : Boolean(repo?.isGit)
@@ -79,12 +92,6 @@ export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }:
     if (!linear.connected) return
     window.api.linearProjects().then(setLinearProjects, (err) => setLinearError(cleanError(err)))
   }, [linear.connected])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onClose])
 
   async function browse() {
     setError('')
@@ -160,7 +167,7 @@ export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }:
         onSubmit={submit}
         onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && void submit()}
       >
-        <DialogClose onClose={onClose} />
+        <DialogClose onClose={onClose} disabled={busy} />
         <h2>{project ? t.project.settingsTitle : t.project.newTitle}</h2>
 
         <div className="project-body">
@@ -235,8 +242,8 @@ export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }:
             </div>
           </div>
 
-          <div>
-            <span className="field-label">{t.project.color}</span>
+          <section className="project-section">
+            <h3>{t.project.color}</h3>
             <div className="swatches" role="radiogroup" aria-label={t.project.color}>
               {PROJECT_COLORS.map((c) => (
                 <button
@@ -251,63 +258,99 @@ export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }:
                 />
               ))}
             </div>
-          </div>
+          </section>
 
-          {/* Pinning only means something once there is more than one login to choose from. */}
-          {accounts.length > 0 && (
-            <div>
-              <div className="dialog-section-head">
-                <label>{t.accounts.projectTitle}</label>
-              </div>
-              <p className="hint">{t.accounts.projectHint}</p>
-              {[{ id: DEFAULT_ACCOUNT, name: t.accounts.unnamedDefault }, ...accounts].map((a) => (
-                <label key={a.id} className="toggle-row">
-                  <span>{a.name}</span>
-                  <input type="checkbox" checked={accountIds.includes(a.id)} onChange={() => setAccountIds((ids) => (ids.includes(a.id) ? ids.filter((i) => i !== a.id) : [...ids, a.id]))} />
-                </label>
-              ))}
+          <section className="project-section">
+            <div className="project-section-head">
+              <h3>{t.accounts.projectTitle}</h3>
+              {accounts.length > 0 && (
+                <span className="project-section-state">{accountIds.length ? t.accounts.projectSome(accountIds.length, accounts.length + 1) : t.accounts.projectAny}</span>
+              )}
+              <button type="button" className="link" onClick={onManageAccounts}>
+                {t.accounts.manage}
+              </button>
             </div>
-          )}
+            {/* Pinning only means something once there is more than one login to choose from. */}
+            {accounts.length === 0 ? (
+              <p className="hint">{t.accounts.projectOnlyDefault}</p>
+            ) : (
+              <>
+                <div className="settings-card">
+                  {[{ id: DEFAULT_ACCOUNT, name: t.accounts.unnamedDefault }, ...accounts].map((a) => {
+                    const status = accountStatus[a.id]
+                    return (
+                      <label key={a.id} className="settings-row account-pick">
+                        <span className="account-avatar" aria-hidden="true">
+                          {a.name.trim().charAt(0).toUpperCase()}
+                        </span>
+                        <span className="settings-label">
+                          <span>{a.name}</span>
+                          <span className={`account-status${status?.loggedIn ? ' on' : ''}`}>
+                            <span className="account-dot" aria-hidden="true" />
+                            <span className="account-status-text">{!status ? '…' : status.loggedIn ? (status.email ?? t.accounts.loggedIn) : t.accounts.notLoggedIn}</span>
+                          </span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          className="switch"
+                          role="switch"
+                          checked={accountIds.includes(a.id)}
+                          onChange={() => setAccountIds((ids) => (ids.includes(a.id) ? ids.filter((i) => i !== a.id) : [...ids, a.id]))}
+                        />
+                      </label>
+                    )
+                  })}
+                </div>
+                <p className="hint">{t.accounts.projectHint}</p>
+              </>
+            )}
+          </section>
 
           {/* Only a git repository can host worktrees; the main process refuses them for any other folder. */}
           {(project || repo?.isGit) && (
-            <label className="toggle-row">
-              <div>
-                {t.project.useWorktrees}
-                <p className="hint">{t.project.useWorktreesHint}</p>
+            <section className="project-section">
+              <h3>Git</h3>
+              <div className="settings-card">
+                <label className="settings-row">
+                  <span className="settings-label">
+                    <span>{t.project.useWorktrees}</span>
+                    <span className="settings-hint">{t.project.useWorktreesHint}</span>
+                  </span>
+                  <input type="checkbox" className="switch" role="switch" checked={worktrees} onChange={(e) => setWorktrees(e.target.checked)} />
+                </label>
+                {/* The branch only matters when a new agent branches off something: always, with worktrees. */}
+                {worktrees && branches.length > 0 && (
+                  <div className="settings-row stacked">
+                    <span className="settings-label">
+                      <label htmlFor="pd-pull-branch">{t.project.pullBranch}</label>
+                      <span className="settings-hint">{t.project.pullBranchHint}</span>
+                    </span>
+                    <select id="pd-pull-branch" value={pullBranch ?? ''} onChange={(e) => setPullBranch(e.target.value || null)}>
+                      <option value="">{t.project.pullBranchCurrent}</option>
+                      {/* A branch deleted since it was chosen stays listed, so saving does not silently drop it. */}
+                      {pullBranch && !branches.some((b) => b.name === pullBranch) && <option value={pullBranch}>{pullBranch}</option>}
+                      {branches.map((b) => (
+                        <option key={b.name} value={b.name}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
-              <input type="checkbox" checked={worktrees} onChange={(e) => setWorktrees(e.target.checked)} />
-            </label>
-          )}
-
-          {/* The branch only matters when a new agent branches off something: always, with worktrees. */}
-          {worktrees && branches.length > 0 && (
-            <div>
-              <label htmlFor="pd-pull-branch">{t.project.pullBranch}</label>
-              <select id="pd-pull-branch" value={pullBranch ?? ''} onChange={(e) => setPullBranch(e.target.value || null)}>
-                <option value="">{t.project.pullBranchCurrent}</option>
-                {/* A branch deleted since it was chosen stays listed, so saving does not silently drop it. */}
-                {pullBranch && !branches.some((b) => b.name === pullBranch) && <option value={pullBranch}>{pullBranch}</option>}
-                {branches.map((b) => (
-                  <option key={b.name} value={b.name}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-              <p className="hint">{t.project.pullBranchHint}</p>
-            </div>
+            </section>
           )}
 
           {/* Linear is optional: the section only exists for those who connected it. */}
           {linear.connected && (
-            <div>
-              <div className="dialog-section-head">
-                <label htmlFor="pd-linear-filter">
-                  {t.project.linearLabel}
-                  {chosen.length > 0 && ` · ${t.project.labelsSelected(chosen.length)}`}
-                </label>
+            <section className="project-section">
+              <div className="project-section-head">
+                <h3>
+                  <label htmlFor="pd-linear-filter">{t.project.linearLabel}</label>
+                </h3>
+                {chosen.length > 0 && <span className="project-section-state">{t.project.labelsSelected(chosen.length)}</span>}
                 {chosen.length > 0 && (
-                  <button type="button" onClick={() => setChosen([])}>
+                  <button type="button" className="link" onClick={() => setChosen([])}>
                     {t.project.clearLabels}
                   </button>
                 )}
@@ -354,7 +397,7 @@ export function ProjectDialog({ project, linear, onClose, onSaved, onExisting }:
                   <p className="hint">{t.project.linearHint}</p>
                 </>
               )}
-            </div>
+            </section>
           )}
 
           {error && <p className="form-error" role="alert">{error}</p>}

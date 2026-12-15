@@ -64,18 +64,25 @@ export function QaDialog({ project, features, runs, onClose, onSaved }: Props) {
         <h2>{t.qa.title}</h2>
         <p className="hint">{t.qa.hint}</p>
 
-        <label className="qa-toggle">
-          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-          {t.qa.enabled}
-        </label>
-        <input
-          className="mono"
-          aria-label={t.qa.command}
-          placeholder={t.qa.commandPlaceholder}
-          value={command}
-          spellCheck={false}
-          onChange={(e) => setCommand(e.target.value)}
-        />
+        <div className="settings-card qa-settings">
+          <label className="settings-row">
+            <span className="settings-label">{t.qa.enabled}</span>
+            <input type="checkbox" className="switch" role="switch" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          </label>
+          <div className="settings-row stacked">
+            <label className="settings-label" htmlFor="qa-command">
+              {t.qa.command}
+            </label>
+            <input
+              id="qa-command"
+              className="mono"
+              placeholder={t.qa.commandPlaceholder}
+              value={command}
+              spellCheck={false}
+              onChange={(e) => setCommand(e.target.value)}
+            />
+          </div>
+        </div>
 
         <h3 className="qa-reports-title">{t.qa.reports}</h3>
         <div className="qa-runs">

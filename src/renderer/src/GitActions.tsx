@@ -156,12 +156,6 @@ function CommitDialog({ feature, git, onClose }: { feature: Feature; git: GitSta
   const latest = useRef(0)
   const pathsRef = useRef<string[]>([])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onClose])
-
   // The status moves while the dialog is open: a file that went away cannot stay selected.
   const present = new Set(git.changes.map((c) => c.path))
   const paths = [...checked].filter((p) => present.has(p))

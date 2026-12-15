@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { LANGS, type Lang } from '../../shared/i18n'
 import { SHORTCUT_LIST, shortcutLabel } from '../../shared/shortcuts'
 import { newCustomTheme, THEMES, themeById, TRANSLUCENT_KEYS, type Palette, type Theme } from '../../shared/themes'
@@ -9,9 +9,26 @@ import { cleanError } from './NewFeatureDialog'
 import { IS_MAC } from './platform'
 import { applyTheme, cachedTheme } from './theme'
 import { DialogClose } from './DialogClose'
+import { Icon, type IconName } from './ui/Icon'
+import { usePersisted } from './usePersisted'
+
+export const SETTINGS_SECTIONS = ['general', 'appearance', 'agents', 'accounts', 'notifications', 'shortcuts', 'trash'] as const
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
+
+const SECTION_ICONS: Record<SettingsSection, IconName> = {
+  general: 'settings',
+  appearance: 'contrast',
+  agents: 'chat',
+  accounts: 'user',
+  notifications: 'bell',
+  shortcuts: 'keyboard',
+  trash: 'trash'
+}
 
 interface Props {
   version: string
+  /** Opens on this section instead of the last one seen. */
+  section?: SettingsSection
   onLanguage(lang: Lang): void
   /** Opens the update dialog when a release is found. */
   onUpdateFound(): void
@@ -22,19 +39,50 @@ interface Props {
 
 const EVENTS = ['waiting', 'done', 'error', 'limited'] as const
 
+/** A setting: its name and what it does on the left, its control on the right. */
+function Row({ label, hint, children }: { label: string; hint?: string; children?: ReactNode }) {
+  return (
+    <div className="settings-row">
+      <div className="settings-label">
+        <span>{label}</span>
+        {hint && <p className="settings-hint">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
 /** A labelled on/off row; the whole row toggles. */
 function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange(value: boolean): void }) {
   return (
-    <label className="settings-row" title={hint}>
-      <span>{label}</span>
+    <label className="settings-row">
+      <div className="settings-label">
+        <span>{label}</span>
+        {hint && <p className="settings-hint">{hint}</p>}
+      </div>
       <input type="checkbox" className="switch" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
   )
 }
 
-export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored, onClose }: Props) {
+/** Buttons of which exactly one is chosen. */
+function Segmented<T extends string | number>({ label, options, value, render, onChange }: { label: string; options: readonly T[]; value: T; render(option: T): ReactNode; onChange(value: T): void }) {
+  return (
+    <span className="lang-switch" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={String(o)} type="button" className={o === value ? 'selected' : ''} aria-pressed={o === value} onClick={() => onChange(o)}>
+          {render(o)}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+export function SettingsDialog({ version, section: initialSection, onLanguage, onUpdateFound, onRestored, onClose }: Props) {
   const t = useT()
   const lang = useLang()
+  const [remembered, remember] = usePersisted<SettingsSection>('settings-section', 'general', SETTINGS_SECTIONS)
+  const [section, setSection] = useState<SettingsSection>(initialSection ?? remembered)
   const [maxRunning, setMaxRunning] = useState<number | null>(null)
   const [autoContinue, setAutoContinue] = useState<boolean | null>(null)
   const [removeOnArchive, setRemoveOnArchive] = useState<boolean | null>(null)
@@ -49,8 +97,11 @@ export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored,
   const [accountName, setAccountName] = useState('')
   const [accountStatus, setAccountStatus] = useState<Record<string, ClaudeAccountStatus>>({})
   const [loggingIn, setLoggingIn] = useState<string | null>(null)
+  /** The account whose Remove was clicked once; a second click removes it. */
+  const [removing, setRemoving] = useState<string | null>(null)
   const [trash, setTrash] = useState<TrashEntry[]>([])
   const [trashError, setTrashError] = useState('')
+  const pane = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     void window.api.getNotificationPrefs().then(setPrefs)
@@ -68,6 +119,29 @@ export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored,
     void window.api.getCustomThemes().then(setCustoms)
     void window.api.getAppIcon().then(setAppIcon)
   }, [])
+
+  // An armed Remove that is not confirmed soon goes back to normal.
+  useEffect(() => {
+    if (!removing) return
+    const timer = setTimeout(() => setRemoving(null), 4000)
+    return () => clearTimeout(timer)
+  }, [removing])
+
+  function open(next: SettingsSection) {
+    setSection(next)
+    remember(next)
+    pane.current?.scrollTo({ top: 0 })
+  }
+
+  /** Up and down move between sections, as in a list. */
+  function onNavKey(e: ReactKeyboardEvent) {
+    const step = ({ ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[e.key]
+    if (!step) return
+    e.preventDefault()
+    const next = SETTINGS_SECTIONS[(SETTINGS_SECTIONS.indexOf(section) + step + SETTINGS_SECTIONS.length) % SETTINGS_SECTIONS.length]
+    open(next)
+    document.getElementById(`settings-tab-${next}`)?.focus()
+  }
 
   function changeAutoContinue(enabled: boolean) {
     setAutoContinue(enabled)
@@ -153,9 +227,10 @@ export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored,
   }
 
   /** A new account is useless until signed in: the sign-in starts right away. */
-  async function addAccount() {
+  async function addAccount(e: FormEvent) {
+    e.preventDefault()
     const name = accountName.trim()
-    if (!name) return
+    if (!name || loggingIn) return
     const before = new Set(accounts?.accounts.map((a) => a.id))
     const next = await window.api.addClaudeAccount(name)
     setAccounts(next)
@@ -164,20 +239,10 @@ export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored,
     if (added) void login(added.id)
   }
 
-  function accountState(key: string) {
-    if (loggingIn === key) return t.accounts.loggingIn
-    const status = accountStatus[key]
-    if (!status) return ''
-    return status.loggedIn ? (status.email ?? t.accounts.loggedIn) : t.accounts.notLoggedIn
-  }
-
-  function loginButton(key: string) {
-    const status = accountStatus[key]
-    return (
-      <button onClick={() => void login(key)} disabled={loggingIn !== null}>
-        {status?.loggedIn ? t.accounts.relogin : t.accounts.login}
-      </button>
-    )
+  function removeAccount(id: string) {
+    if (removing !== id) return setRemoving(id)
+    setRemoving(null)
+    void window.api.removeClaudeAccount(id).then(setAccounts)
   }
 
   async function restore(entry: TrashEntry) {
@@ -204,211 +269,277 @@ export function SettingsDialog({ version, onLanguage, onUpdateFound, onRestored,
     else setResult('upToDate')
   }
 
-  return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog settings-dialog" role="dialog" aria-labelledby="settings-title">
-        <DialogClose onClose={onClose} />
-        <h2 id="settings-title">{t.update.settings}</h2>
-        <div className="settings-body">
-          <section className="settings-section">
-            <div className="settings-card">
-              <div className="settings-row">
-                <span>{t.statusbar.language}</span>
-                <span className="lang-switch" role="group" aria-label={t.statusbar.language}>
-                  {LANGS.map((l) => (
-                    <button key={l} className={l === lang ? 'selected' : ''} aria-pressed={l === lang} onClick={() => onLanguage(l)}>
-                      {l.toUpperCase()}
-                    </button>
-                  ))}
-                </span>
-              </div>
-              <div className="settings-row">
-                <span>{t.statusbar.theme}</span>
-                <select value={themeId} aria-label={t.statusbar.theme} onChange={(e) => changeTheme(e.target.value)}>
-                  {THEMES.map((theme) => (
+  const custom = customs.find((c) => c.id === themeId)
+
+  function general() {
+    return (
+      <div className="settings-card">
+        <Row label={t.statusbar.language}>
+          <Segmented label={t.statusbar.language} options={LANGS} value={lang} render={(l) => l.toUpperCase()} onChange={onLanguage} />
+        </Row>
+        <Row label={t.settings.version} hint={result ? t.update.upToDate(version) : t.update.current(version)}>
+          <button type="button" onClick={() => void check()} disabled={checking}>
+            {checking ? t.update.checking : t.update.checkNow}
+          </button>
+        </Row>
+      </div>
+    )
+  }
+
+  function appearance() {
+    return (
+      <>
+        <div className="settings-card">
+          <Row label={t.statusbar.theme}>
+            <select value={themeId} aria-label={t.statusbar.theme} onChange={(e) => changeTheme(e.target.value)}>
+              {THEMES.map((theme) => (
+                <option key={theme.id} value={theme.id}>
+                  {theme.name}
+                </option>
+              ))}
+              {customs.length > 0 && (
+                <optgroup label={t.statusbar.customThemes}>
+                  {customs.map((theme) => (
                     <option key={theme.id} value={theme.id}>
                       {theme.name}
                     </option>
                   ))}
-                  {customs.length > 0 && (
-                    <optgroup label={t.statusbar.customThemes}>
-                      {customs.map((theme) => (
-                        <option key={theme.id} value={theme.id}>
-                          {theme.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              </div>
-              <div className="settings-row">
-                <span>{t.statusbar.customThemes}</span>
-                <span className="theme-actions">
-                  <button onClick={() => addCustom(themeById(themeId, customs))}>
-                    {customs.some((c) => c.id === themeId) ? t.statusbar.duplicateTheme : t.statusbar.newTheme}
-                  </button>
-                  {customs.some((c) => c.id === themeId) && (
-                    <button className="danger" onClick={deleteCustom}>
-                      {t.statusbar.deleteTheme}
-                    </button>
-                  )}
-                </span>
-              </div>
-              {customs.map(
-                (custom) =>
-                  custom.id === themeId && (
-                    <div className="settings-row theme-editor" key={custom.id}>
-                      <label className="theme-field theme-name">
-                        <span>{t.statusbar.themeName}</span>
-                        <input value={custom.name} maxLength={40} onChange={(e) => editCustom({ name: e.target.value })} />
-                      </label>
-                      <label className="theme-field theme-dark">
-                        <input type="checkbox" checked={custom.dark} onChange={(e) => editCustom({ dark: e.target.checked })} />
-                        <span>{t.statusbar.themeDark}</span>
-                      </label>
-                      <div className="theme-colors">
-                        {(Object.keys(custom.colors) as (keyof Palette)[])
-                          .filter((key) => !TRANSLUCENT_KEYS.includes(key))
-                          .map((key) => (
-                            <label className="theme-field" key={key}>
-                              <input type="color" value={custom.colors[key]} onChange={(e) => editCustom({ colors: { [key]: e.target.value } as Partial<Palette> })} />
-                              <span>{t.statusbar.themeColors[key] ?? key}</span>
-                            </label>
-                          ))}
-                      </div>
-                    </div>
-                  )
+                </optgroup>
               )}
-              {appIcon && (
-                <div className="settings-row" title={t.statusbar.appIconHint}>
-                  <span>{t.statusbar.appIcon}</span>
-                  <span className="lang-switch" role="group" aria-label={t.statusbar.appIcon}>
-                    {APP_ICONS.map((icon) => (
-                      <button key={icon} className={icon === appIcon ? 'selected' : ''} aria-pressed={icon === appIcon} onClick={() => changeAppIcon(icon)}>
-                        {t.statusbar.appIcons[icon]}
-                      </button>
-                    ))}
-                  </span>
-                </div>
+            </select>
+          </Row>
+          <Row label={t.statusbar.customThemes}>
+            <span className="settings-actions">
+              {custom && (
+                <button type="button" className="danger" onClick={deleteCustom}>
+                  {t.statusbar.deleteTheme}
+                </button>
               )}
-            </div>
-          </section>
-
-          {(maxRunning !== null || autoContinue !== null || removeOnArchive !== null || autoRemoveMerged !== null) && (
-            <section className="settings-section">
-              <h3 className="settings-title">{t.statusbar.maxRunning}</h3>
-              <div className="settings-card">
-                {maxRunning !== null && (
-                  <div className="settings-row" title={t.statusbar.maxRunningHint}>
-                    <span>{t.statusbar.maxRunning}</span>
-                    <span className="lang-switch" role="group" aria-label={t.statusbar.maxRunning}>
-                      {[1, 2, 3, 0].map((n) => (
-                        <button key={n} className={n === maxRunning ? 'selected' : ''} aria-pressed={n === maxRunning} onClick={() => changeMaxRunning(n)}>
-                          {n || '∞'}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                )}
-                {autoContinue !== null && <Toggle label={t.statusbar.autoContinue} hint={t.statusbar.autoContinueHint} checked={autoContinue} onChange={changeAutoContinue} />}
-                {autoRemoveMerged !== null && <Toggle label={t.statusbar.autoRemoveMerged} hint={t.statusbar.autoRemoveMergedHint} checked={autoRemoveMerged} onChange={changeAutoRemoveMerged} />}
-                {removeOnArchive !== null && <Toggle label={t.statusbar.removeWorktreeOnArchive} hint={t.statusbar.removeWorktreeOnArchiveHint} checked={removeOnArchive} onChange={changeRemoveOnArchive} />}
-              </div>
-            </section>
-          )}
-
-          {accounts && (
-            <section className="settings-section">
-              <h3 className="settings-title">{t.accounts.title}</h3>
-              <p className="hint">{t.accounts.hint}</p>
-              <div className="settings-card">
-                <label className="settings-row">
-                  <span>{t.accounts.default}</span>
-                  <span className="hint">{accountState(DEFAULT_ACCOUNT)}</span>
-                  <input type="radio" name="claude-account" checked={accounts.activeId === null} onChange={() => void window.api.setActiveClaudeAccount(null).then(setAccounts)} />
-                </label>
-                {accounts.accounts.map((a) => (
-                  <div key={a.id} className="settings-row">
-                    <label className="trash-name" title={a.configDir}>
-                      <input type="radio" name="claude-account" checked={accounts.activeId === a.id} onChange={() => void window.api.setActiveClaudeAccount(a.id).then(setAccounts)} /> {a.name}
-                      <span className="hint"> · {accountState(a.id)}</span>
+              <button type="button" onClick={() => addCustom(themeById(themeId, customs))}>
+                {custom ? t.statusbar.duplicateTheme : t.statusbar.newTheme}
+              </button>
+            </span>
+          </Row>
+          {custom && (
+            <div className="settings-row theme-editor">
+              <label className="theme-field theme-name">
+                <span>{t.statusbar.themeName}</span>
+                <input value={custom.name} maxLength={40} onChange={(e) => editCustom({ name: e.target.value })} />
+              </label>
+              <label className="theme-field theme-dark">
+                <input type="checkbox" className="switch" role="switch" checked={custom.dark} onChange={(e) => editCustom({ dark: e.target.checked })} />
+                <span>{t.statusbar.themeDark}</span>
+              </label>
+              <div className="theme-colors">
+                {(Object.keys(custom.colors) as (keyof Palette)[])
+                  .filter((key) => !TRANSLUCENT_KEYS.includes(key))
+                  .map((key) => (
+                    <label className="theme-field" key={key}>
+                      <input type="color" value={custom.colors[key]} onChange={(e) => editCustom({ colors: { [key]: e.target.value } as Partial<Palette> })} />
+                      <span>{t.statusbar.themeColors[key] ?? key}</span>
                     </label>
-                    {loginButton(a.id)}
-                    <button className="danger" onClick={() => void window.api.removeClaudeAccount(a.id).then(setAccounts)}>
-                      {t.accounts.remove}
-                    </button>
-                  </div>
-                ))}
-                <div className="settings-row">
-                  <input value={accountName} placeholder={t.accounts.name} aria-label={t.accounts.name} onChange={(e) => setAccountName(e.target.value)} />
-                  <button onClick={() => void addAccount()} disabled={!accountName.trim() || loggingIn !== null}>
-                    {t.accounts.add}
-                  </button>
-                </div>
+                  ))}
               </div>
-            </section>
-          )}
-
-          {prefs && (
-            <section className="settings-section">
-              <h3 className="settings-title">{t.notifications.title}</h3>
-              <div className="settings-card">
-                {EVENTS.map((event) => (
-                  <Toggle key={event} label={t.notifications.events[event]} checked={prefs[event]} onChange={(value) => changePrefs({ [event]: value })} />
-                ))}
-                <Toggle label={t.notifications.sound} checked={prefs.sound} onChange={(value) => changePrefs({ sound: value })} />
-                <Toggle label={t.notifications.whenFocused} hint={t.notifications.whenFocusedHint} checked={prefs.whenFocused} onChange={(value) => changePrefs({ whenFocused: value })} />
-              </div>
-            </section>
-          )}
-
-          <section className="settings-section">
-            <h3 className="settings-title">{t.shortcuts.title}</h3>
-            <div className="settings-card">
-              {SHORTCUT_LIST.map((action) => (
-                <div key={action} className="settings-row">
-                  <span>{t.shortcuts.actions[action.startsWith('project:') ? 'project' : (action as keyof typeof t.shortcuts.actions)]}</span>
-                  <kbd>{shortcutLabel(action, IS_MAC)}</kbd>
-                </div>
-              ))}
             </div>
-          </section>
-
-          <section className="settings-section">
-            <h3 className="settings-title">{t.trash.title}</h3>
-            <p className="hint">{t.trash.hint}</p>
-            <div className="settings-card">
-              {trash.length === 0 && <p className="hint settings-empty">{t.trash.empty}</p>}
-              {trash.map((entry) => (
-                <div key={entry.id} className="settings-row trash-row">
-                  <span className="trash-name" title={entry.branch}>
-                    {entry.title}
-                    <span className="hint">
-                      {' '}
-                      · {entry.projectName} · {t.trash.files(entry.files)}
-                    </span>
-                  </span>
-                  <button onClick={() => void restore(entry)}>{t.trash.restore}</button>
-                  <button className="danger" onClick={() => void discard(entry)}>
-                    {t.trash.discard}
-                  </button>
-                </div>
-              ))}
-            </div>
-            {trashError && <p className="form-error" role="alert">{trashError}</p>}
-          </section>
+          )}
         </div>
+        {appIcon && (
+          <div className="settings-card">
+            <Row label={t.statusbar.appIcon} hint={t.statusbar.appIconHint}>
+              <Segmented label={t.statusbar.appIcon} options={APP_ICONS} value={appIcon} render={(icon) => t.statusbar.appIcons[icon]} onChange={changeAppIcon} />
+            </Row>
+          </div>
+        )}
+      </>
+    )
+  }
 
-        <div className="dialog-actions settings-foot">
-          <span className="hint">
-            {t.update.current(version)}
-            {result && ` · ${t.update.upToDate(version)}`}
-          </span>
-          <span className="spacer" />
-          <button onClick={onClose}>{t.update.close}</button>
-          <button className="primary" onClick={() => void check()} disabled={checking}>
-            {checking ? t.update.checking : t.update.checkNow}
+  function agents() {
+    return (
+      <div className="settings-card">
+        {maxRunning !== null && (
+          <Row label={t.statusbar.maxRunning} hint={t.statusbar.maxRunningHint}>
+            <Segmented label={t.statusbar.maxRunning} options={[1, 2, 3, 0]} value={maxRunning} render={(n) => n || '∞'} onChange={changeMaxRunning} />
+          </Row>
+        )}
+        {autoContinue !== null && <Toggle label={t.statusbar.autoContinue} hint={t.statusbar.autoContinueHint} checked={autoContinue} onChange={changeAutoContinue} />}
+        {autoRemoveMerged !== null && <Toggle label={t.statusbar.autoRemoveMerged} hint={t.statusbar.autoRemoveMergedHint} checked={autoRemoveMerged} onChange={changeAutoRemoveMerged} />}
+        {removeOnArchive !== null && <Toggle label={t.statusbar.removeWorktreeOnArchive} hint={t.statusbar.removeWorktreeOnArchiveHint} checked={removeOnArchive} onChange={changeRemoveOnArchive} />}
+      </div>
+    )
+  }
+
+  function accountRow(key: string, name: string, path: string) {
+    if (!accounts) return null
+    const status = accountStatus[key]
+    const active = (accounts.activeId ?? DEFAULT_ACCOUNT) === key
+    const waiting = loggingIn === key
+    return (
+      <div key={key} className={`account-row${active ? ' active' : ''}`} title={path}>
+        <span className="account-avatar" aria-hidden="true">
+          {name.trim().charAt(0).toUpperCase()}
+        </span>
+        <div className="account-main">
+          <div className="account-name">
+            <span className="account-name-text">{name}</span>
+            {active && <span className="account-badge">{t.accounts.active}</span>}
+          </div>
+          <div className={`account-status${status?.loggedIn ? ' on' : ''}${waiting ? ' busy' : ''}`}>
+            <span className="account-dot" aria-hidden="true" />
+            <span className="account-status-text">{waiting ? t.accounts.loggingIn : !status ? '…' : status.loggedIn ? (status.email ?? t.accounts.loggedIn) : t.accounts.notLoggedIn}</span>
+          </div>
+        </div>
+        <div className="account-actions">
+          {!active && (
+            <button type="button" className="quiet" title={t.accounts.makeActiveHint} onClick={() => void window.api.setActiveClaudeAccount(key === DEFAULT_ACCOUNT ? null : key).then(setAccounts)}>
+              {t.accounts.makeActive}
+            </button>
+          )}
+          <button type="button" onClick={() => void login(key)} disabled={loggingIn !== null}>
+            {status?.loggedIn ? t.accounts.relogin : t.accounts.login}
           </button>
+          {key !== DEFAULT_ACCOUNT &&
+            (removing === key ? (
+              <button type="button" className="danger-fill" onClick={() => removeAccount(key)} onBlur={() => setRemoving(null)} autoFocus>
+                {t.accounts.confirmRemove}
+              </button>
+            ) : (
+              <button type="button" className="icon-button danger" aria-label={`${t.accounts.remove} ${name}`} title={t.accounts.remove} onClick={() => removeAccount(key)}>
+                <Icon name="trash" size={14} />
+              </button>
+            ))}
+        </div>
+      </div>
+    )
+  }
+
+  function accountsSection() {
+    if (!accounts) return null
+    return (
+      <>
+        <p className="settings-lede">{t.accounts.hint}</p>
+        <div className="settings-card">
+          {accountRow(DEFAULT_ACCOUNT, t.accounts.unnamedDefault, '~/.claude')}
+          {accounts.accounts.map((a) => accountRow(a.id, a.name, a.configDir))}
+        </div>
+        <form className="settings-add" onSubmit={(e) => void addAccount(e)}>
+          <label htmlFor="settings-account-name">{t.accounts.addTitle}</label>
+          <div className="settings-add-row">
+            <input id="settings-account-name" value={accountName} placeholder={t.accounts.namePlaceholder} maxLength={40} onChange={(e) => setAccountName(e.target.value)} />
+            <button type="submit" className="primary" disabled={!accountName.trim() || loggingIn !== null}>
+              {t.accounts.add}
+            </button>
+          </div>
+        </form>
+      </>
+    )
+  }
+
+  function notifications() {
+    if (!prefs) return null
+    return (
+      <>
+        <h4 className="settings-group">{t.settings.events}</h4>
+        <div className="settings-card">
+          {EVENTS.map((event) => (
+            <Toggle key={event} label={t.notifications.events[event]} checked={prefs[event]} onChange={(value) => changePrefs({ [event]: value })} />
+          ))}
+        </div>
+        <h4 className="settings-group">{t.settings.delivery}</h4>
+        <div className="settings-card">
+          <Toggle label={t.notifications.sound} checked={prefs.sound} onChange={(value) => changePrefs({ sound: value })} />
+          <Toggle label={t.notifications.whenFocused} hint={t.notifications.whenFocusedHint} checked={prefs.whenFocused} onChange={(value) => changePrefs({ whenFocused: value })} />
+        </div>
+      </>
+    )
+  }
+
+  function shortcuts() {
+    return (
+      <div className="settings-card">
+        {SHORTCUT_LIST.map((action) => (
+          <Row key={action} label={t.shortcuts.actions[action.startsWith('project:') ? 'project' : (action as keyof typeof t.shortcuts.actions)]}>
+            <kbd>{shortcutLabel(action, IS_MAC)}</kbd>
+          </Row>
+        ))}
+      </div>
+    )
+  }
+
+  function trashSection() {
+    return (
+      <>
+        <p className="settings-lede">{t.trash.hint}</p>
+        <div className="settings-card">
+          {trash.length === 0 && <p className="settings-empty">{t.trash.empty}</p>}
+          {trash.map((entry) => (
+            <div key={entry.id} className="settings-row">
+              <div className="settings-label" title={entry.branch}>
+                <span className="settings-ellipsis">{entry.title}</span>
+                <p className="settings-hint">
+                  {entry.projectName} · {t.trash.files(entry.files)}
+                </p>
+              </div>
+              <span className="settings-actions">
+                <button type="button" className="danger" onClick={() => void discard(entry)}>
+                  {t.trash.discard}
+                </button>
+                <button type="button" onClick={() => void restore(entry)}>
+                  {t.trash.restore}
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
+        {trashError && (
+          <p className="form-error" role="alert">
+            {trashError}
+          </p>
+        )}
+      </>
+    )
+  }
+
+  const content: Record<SettingsSection, () => ReactNode> = {
+    general,
+    appearance,
+    agents,
+    accounts: accountsSection,
+    notifications,
+    shortcuts,
+    trash: trashSection
+  }
+
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog settings-dialog" role="dialog" aria-labelledby="settings-title">
+        <DialogClose onClose={onClose} />
+        <nav className="settings-nav">
+          <h2 id="settings-title">{t.update.settings}</h2>
+          <div role="tablist" aria-orientation="vertical" aria-labelledby="settings-title" onKeyDown={onNavKey}>
+            {SETTINGS_SECTIONS.map((s) => (
+              <button
+                key={s}
+                id={`settings-tab-${s}`}
+                type="button"
+                role="tab"
+                aria-selected={s === section}
+                aria-controls="settings-pane"
+                tabIndex={s === section ? 0 : -1}
+                className={`settings-tab${s === section ? ' selected' : ''}`}
+                onClick={() => open(s)}
+              >
+                <Icon name={SECTION_ICONS[s]} size={15} />
+                <span>{t.settings.sections[s]}</span>
+                {s === 'trash' && trash.length > 0 && <span className="settings-count">{trash.length}</span>}
+                {s === 'accounts' && accounts && accounts.accounts.length > 0 && <span className="settings-count">{accounts.accounts.length + 1}</span>}
+              </button>
+            ))}
+          </div>
+        </nav>
+        <div className="settings-pane" id="settings-pane" role="tabpanel" aria-labelledby={`settings-tab-${section}`} ref={pane}>
+          <h3 className="settings-pane-title">{t.settings.sections[section]}</h3>
+          {content[section]()}
         </div>
       </div>
     </div>

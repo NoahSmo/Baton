@@ -44,12 +44,9 @@ export function PullRequestDialog({ feature, onClose }: Props) {
 
   useEffect(() => {
     void draft(false)
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
-    window.addEventListener('keydown', onKey)
     return () => {
       latest.current++
       window.api.cancelDraftPullRequest(feature.id)
-      window.removeEventListener('keydown', onKey)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

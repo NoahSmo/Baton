@@ -28,7 +28,7 @@ import { StatusBar } from './StatusBar'
 import { TemplatesDialog } from './TemplatesDialog'
 import { TerminalPanel } from './TerminalPanel'
 import { TopBar } from './TopBar'
-import { SettingsDialog } from './SettingsDialog'
+import { SettingsDialog, type SettingsSection } from './SettingsDialog'
 import { pendingRequest } from './transcript'
 import { UpdateDialog } from './UpdateDialog'
 import { UsageDialog } from './UsageDialog'
@@ -59,7 +59,8 @@ function sidebarRight(): number {
 type Dialog =
   | { kind: 'feature'; project?: Project; issue?: LinearIssue; repositories?: Project[] }
   | { kind: 'update' }
-  | { kind: 'settings' }
+  /** `back` is the dialog that opened the settings, shown again when they close. */
+  | { kind: 'settings'; section?: SettingsSection; back?: Dialog }
   | { kind: 'launch'; project: Project }
   | { kind: 'qa'; project: Project }
   | { kind: 'templates'; project: Project }
@@ -85,6 +86,8 @@ export function App() {
   const [sentry, setSentry] = useState<SentryStatus>({ connected: false })
   const [issueSource, setIssueSource] = usePersisted<IssueSource>('issue-source', 'linear', ISSUE_SOURCES)
   const [dialog, setDialog] = useState<Dialog>(null)
+  // The project dialog stays open under the settings it sent to the accounts, so its edits survive the trip.
+  const projectDialog = dialog?.kind === 'project' ? dialog : dialog?.kind === 'settings' && dialog.back?.kind === 'project' ? dialog.back : null
   /** The Kanban or Linear tab is showing instead of the conversation. */
   const [board, setBoard] = useState<BoardKind | null>(null)
   /** The sidebar's room for the board's Linear projects. */
@@ -672,12 +675,14 @@ export function App() {
           }}
         />
       )}
-      {dialog?.kind === 'project' && (
+      {projectDialog && (
         <ProjectDialog
-          project={dialog.project}
+          project={projectDialog.project}
+          covered={dialog?.kind !== 'project'}
           linear={linear}
           onClose={() => setDialog(null)}
           onSaved={onProjectSaved}
+          onManageAccounts={() => setDialog({ kind: 'settings', section: 'accounts', back: projectDialog })}
           onExisting={(id) => {
             goToProject(id)
             setDialog(null)
@@ -742,13 +747,14 @@ export function App() {
       {dialog?.kind === 'settings' && (
         <SettingsDialog
           version={version}
+          section={dialog.section}
           onLanguage={changeLanguage}
           onUpdateFound={() => setDialog({ kind: 'update' })}
           onRestored={(restored) => {
             setDialog(null)
             showFeature(restored)
           }}
-          onClose={() => setDialog(null)}
+          onClose={() => setDialog(dialog.back ?? null)}
         />
       )}
       {dialog?.kind === 'update' && update && (
