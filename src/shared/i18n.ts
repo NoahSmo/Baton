@@ -48,7 +48,7 @@ const en = {
 
   common: { cancel: 'Cancel', save: 'Save', delete: 'Delete' },
 
-  topbar: { newProject: 'New project', waitingBadge: 'Agents waiting for an answer', search: 'Search', editor: 'Editor', menu: 'Projects and agents' },
+  topbar: { newProject: 'New project', waitingBadge: 'Agents waiting for an answer', search: 'Search', editor: 'Editor', menu: 'Show or hide the agents' },
 
   rail: { projects: 'Projects', newGroup: 'Group', groupName: 'Group name', expand: (name: string) => `Expand ${name}`, collapse: (name: string) => `Collapse ${name}` },
 
@@ -81,6 +81,11 @@ const en = {
     searchLabel: 'Search agents',
     noMatch: 'No agent matches.',
     sortBy: 'Sort by',
+    select: 'Select',
+    selectAll: 'Select all',
+    selected: (count: number) => `${count} selected`,
+    selectionHint: 'Click agents to select them. Shift-click for a range.',
+    endSelection: 'Done selecting',
     sort: { status: 'Status', activity: 'Recent activity', created: 'Creation date', cost: 'Cost', name: 'Name' } as Record<SidebarSort, string>,
     archived: (n: number) => `Archived · ${n}`,
     queueRank: (n: number) => `#${n} in line`,
@@ -859,6 +864,9 @@ const en = {
     deleteDetail: (branch: string) =>
       `The worktree will be deleted. Uncommitted changes are kept for 7 days in Settings › Trash. The branch ${branch} is kept.`,
     deleteInPlaceDetail: 'Only the agent is removed. Your project folder is left untouched.',
+    deleteManyQuestion: (count: number) => `Delete ${count} agents?`,
+    deleteManyDetail: 'Their worktrees will be deleted. Uncommitted changes are kept for 7 days in Settings › Trash. Their branches are kept.',
+    deleteManyInPlaceDetail: 'Only the agents are removed. Your project folders are left untouched.',
     mergedRemoved: (branch: string) => `Merged: its worktree was removed. The branch ${branch} is kept.`,
     strayRemoved: (branch: string) => `A worktree left behind by an agent was removed. The branch ${branch} is kept.`,
     removeProjectQuestion: (name: string) => `Remove “${name}” from the app?`,
@@ -905,6 +913,7 @@ const en = {
       nextFeature: 'Next agent',
       project: 'Go to project',
       toggleEditor: 'Show or hide the editor',
+      toggleSidebar: 'Show or hide the agents',
       approve: 'Allow the first pending request',
       searchSidebar: 'Search agents',
       searchConversation: 'Search the conversation',
@@ -1063,7 +1072,7 @@ const fr: Dict = {
 
   common: { cancel: 'Annuler', save: 'Enregistrer', delete: 'Supprimer' },
 
-  topbar: { newProject: 'Nouveau projet', waitingBadge: 'Agents en attente de réponse', search: 'Rechercher', editor: 'Éditeur', menu: 'Projets et agents' },
+  topbar: { newProject: 'Nouveau projet', waitingBadge: 'Agents en attente de réponse', search: 'Rechercher', editor: 'Éditeur', menu: 'Afficher ou masquer les agents' },
 
   rail: { projects: 'Projets', newGroup: 'Groupe', groupName: 'Nom du groupe', expand: (name: string) => `Déplier ${name}`, collapse: (name: string) => `Replier ${name}` },
 
@@ -1096,6 +1105,11 @@ const fr: Dict = {
     searchLabel: 'Chercher un agent',
     noMatch: 'Aucun agent ne correspond.',
     sortBy: 'Trier par',
+    select: 'Sélectionner',
+    selectAll: 'Tout sélectionner',
+    selected: (count) => (count > 1 ? `${count} sélectionnés` : `${count} sélectionné`),
+    selectionHint: 'Clique sur les agents pour les sélectionner. Maj-clic pour une plage.',
+    endSelection: 'Terminer la sélection',
     sort: { status: 'Statut', activity: 'Activité récente', created: 'Date de création', cost: 'Coût', name: 'Nom' },
     archived: (n) => `Archivés · ${n}`,
     queueRank: (n) => `n° ${n} dans la file`,
@@ -1871,6 +1885,10 @@ const fr: Dict = {
     deleteDetail: (branch) =>
       `Le worktree sera supprimé. Les modifications non commitées sont gardées 7 jours dans Réglages › Corbeille. La branche ${branch} est conservée.`,
     deleteInPlaceDetail: "Seul l'agent est supprimé. Ton dossier de projet n'est pas touché.",
+    deleteManyQuestion: (count) => `Supprimer ${count} agents ?`,
+    deleteManyDetail:
+      'Leurs worktrees seront supprimés. Les modifications non commitées sont gardées 7 jours dans Réglages › Corbeille. Leurs branches sont conservées.',
+    deleteManyInPlaceDetail: "Seuls les agents sont supprimés. Tes dossiers de projet ne sont pas touchés.",
     mergedRemoved: (branch) => `Mergé : son worktree a été supprimé. La branche ${branch} est conservée.`,
     strayRemoved: (branch) => `Un worktree laissé par un agent a été supprimé. La branche ${branch} est conservée.`,
     removeProjectQuestion: (name) => `Retirer « ${name} » de l'app ?`,
@@ -1917,6 +1935,7 @@ const fr: Dict = {
       nextFeature: 'Agent suivant',
       project: 'Aller au projet',
       toggleEditor: "Afficher ou masquer l'éditeur",
+      toggleSidebar: 'Afficher ou masquer les agents',
       approve: 'Autoriser la première demande en attente',
       searchSidebar: 'Chercher un agent',
       searchConversation: 'Chercher dans la conversation',

@@ -3,6 +3,7 @@ export type ShortcutAction =
   | 'prevFeature'
   | 'nextFeature'
   | 'toggleEditor'
+  | 'toggleSidebar'
   | 'approve'
   | 'nextWaiting'
   | 'searchSidebar'
@@ -27,6 +28,7 @@ export const SHORTCUT_LIST: ShortcutAction[] = [
   'nextFeature',
   'project:1',
   'toggleEditor',
+  'toggleSidebar',
   'approve',
   'searchSidebar',
   'searchConversation',
@@ -55,6 +57,8 @@ export function resolveShortcut(e: KeyLike, mac: boolean): ShortcutAction | null
   switch (key) {
     case 'n':
       return 'newFeature'
+    case 'b':
+      return 'toggleSidebar'
     case 'e':
       return 'toggleEditor'
     case 'j':
@@ -72,6 +76,7 @@ const KEYS: Record<string, string> = {
   prevFeature: '[',
   nextFeature: ']',
   toggleEditor: 'E',
+  toggleSidebar: 'B',
   approve: '⏎',
   nextWaiting: 'J',
   searchSidebar: '⇧F',

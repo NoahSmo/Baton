@@ -52,8 +52,9 @@ const NAV_EDGE_CLOSE_MS = 300
 
 /** Where the conversation column starts: the sidebar narrows on small windows. */
 function sidebarRight(): number {
-  const sidebar = document.querySelector('.app:not(.compact) .sidebar')
-  return sidebar ? sidebar.getBoundingClientRect().right : document.querySelector('.app.compact') ? 0 : SIDEBAR_WIDTH
+  if (document.querySelector('.app.compact')) return 0
+  const edge = document.querySelector('.app.sidebar-hidden .rail') ?? document.querySelector('.app .sidebar')
+  return edge ? edge.getBoundingClientRect().right : SIDEBAR_WIDTH
 }
 
 type Dialog =
@@ -133,6 +134,20 @@ export function App() {
     }, open ? NAV_EDGE_OPEN_MS : NAV_EDGE_CLOSE_MS)
   }
   useEffect(() => clearHoverTimer, [])
+  /** A large window shows the agents beside the conversation unless the user hides them. */
+  const [sidebarShown, setSidebarShown] = useState(() => localStorage.getItem('sidebar-shown') !== 'false')
+  const toggleNav = () => {
+    if (compact) {
+      clearHoverTimer()
+      navByHover.current = false
+      setNavOpen((open) => !open)
+      return
+    }
+    setSidebarShown((shown) => {
+      localStorage.setItem('sidebar-shown', String(!shown))
+      return !shown
+    })
+  }
   useEffect(() => {
     if (!drawer) return
     const onKey = (e: KeyboardEvent) => {
@@ -321,8 +336,8 @@ export function App() {
   // Keyboard shortcuts read the latest state through a ref: the listener is attached once.
   const shortcutContext = useRef({ dialog: null as Dialog, dialogOpen: false, boardShown: false, project, feature, listed, projects: railProjects, events })
   shortcutContext.current = { dialog, dialogOpen: dialog !== null, boardShown, project, feature, listed, projects: railProjects, events }
-  const actions = useRef({ showFeature, goToProject, goToNextWaiting, toggleEditor, openNewFeature: () => setDialog({ kind: 'feature' }) })
-  actions.current = { showFeature, goToProject, goToNextWaiting, toggleEditor, openNewFeature: () => setDialog({ kind: 'feature' }) }
+  const actions = useRef({ showFeature, goToProject, goToNextWaiting, toggleEditor, toggleNav, openNewFeature: () => setDialog({ kind: 'feature' }) })
+  actions.current = { showFeature, goToProject, goToNextWaiting, toggleEditor, toggleNav, openNewFeature: () => setDialog({ kind: 'feature' }) }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -362,6 +377,8 @@ export function App() {
         case 'toggleEditor':
           if (ctx.feature && !ctx.boardShown) run(() => actions.current.toggleEditor(ctx.feature!.id))
           return
+        case 'toggleSidebar':
+          return run(actions.current.toggleNav)
         case 'approve': {
           // Without a request to settle, the key keeps sending the message as before.
           const pending = ctx.feature && !ctx.boardShown ? pendingRequest(ctx.events[ctx.feature.id] ?? []) : null
@@ -451,24 +468,18 @@ export function App() {
 
   return (
     <LangContext.Provider value={lang}>
-    <div className={`app${compact ? ' compact' : ''}${drawer ? ' nav-open' : ''}`}>
+    <div className={`app${compact ? ' compact' : ''}${drawer ? ' nav-open' : ''}${!compact && !sidebarShown ? ' sidebar-hidden' : ''}`}>
       <TopBar
         project={project}
         onSearch={() => setDialog({ kind: 'palette' })}
         searchShortcut={shortcutLabel('palette', IS_MAC)}
         editor={feature && !boardShown ? { open: panelOpen, toggle: toggleEditor } : undefined}
-        nav={
-          compact
-            ? {
-                open: navOpen,
-                toggle: () => {
-                  clearHoverTimer()
-                  navByHover.current = false
-                  setNavOpen((open) => !open)
-                },
-                waiting: features.filter((f) => f.status === 'waiting').length }
-            : undefined
-        }
+        nav={{
+          open: compact ? navOpen : sidebarShown,
+          toggle: toggleNav,
+          shortcut: shortcutLabel('toggleSidebar', IS_MAC),
+          waiting: features.filter((f) => f.status === 'waiting').length
+        }}
       />
       {compact && !navOpen && !dialog && <div className="nav-edge" aria-hidden="true" onMouseEnter={() => hoverNav(true)} onMouseLeave={clearHoverTimer} />}
       {drawer && (
