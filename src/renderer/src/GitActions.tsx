@@ -102,7 +102,6 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
 
   return (
     <>
-      {variant === 'inline' && <span className="sep">·</span>}
       {variant === 'commit' ? commitButton : (
       <span className="git-actions">
         <button className="git-action" disabled={!canPull} title={git.upstream ? t.git.pullHint(git.upstream) : undefined} onClick={() => void run('pull')}>
@@ -155,12 +154,6 @@ function CommitDialog({ feature, git, onClose }: { feature: Feature; git: GitSta
   const [drafting, setDrafting] = useState(false)
   const latest = useRef(0)
   const pathsRef = useRef<string[]>([])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onClose])
 
   // The status moves while the dialog is open: a file that went away cannot stay selected.
   const present = new Set(git.changes.map((c) => c.path))

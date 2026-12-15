@@ -75,10 +75,7 @@ export function LaunchDialog({ project, onClose, onSaved }: Props) {
         <p className="hint">{t.launch.hint}</p>
 
         <div className="launch-auto">
-          <div>
-            <strong>{t.launch.autoTitle}</strong>
-            <p className="hint">{reading ? t.launch.autoRunning : t.launch.autoBody}</p>
-          </div>
+          <p className="hint">{reading ? t.launch.autoRunning : t.launch.autoBody}</p>
           {reading ? (
             <button type="button" onClick={stopReading}>
               {t.launch.autoStop}
@@ -133,12 +130,12 @@ export function LaunchDialog({ project, onClose, onSaved }: Props) {
               />
               <button
                 type="button"
-                className="icon"
+                className="icon-button danger"
                 title={t.launch.remove}
                 aria-label={t.launch.remove}
                 onClick={() => setRows((list) => list.filter((r) => r.id !== row.id))}
               >
-                <Icon name="close" />
+                <Icon name="trash" />
               </button>
             </div>
           ))}

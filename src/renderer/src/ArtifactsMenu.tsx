@@ -53,18 +53,23 @@ export function ArtifactsMenu({ artifacts }: { artifacts: Artifact[] }) {
   useEffect(() => {
     if (!open) return
     const close = () => setOpen(false)
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    // Taken before the dialog around it sees the key, so Escape closes the menu alone.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      close()
+    }
     const onDown = (e: MouseEvent) => {
       const target = e.target as Node
       if (!menu.current?.contains(target) && !button.current?.contains(target)) close()
     }
     window.addEventListener('mousedown', onDown, true)
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', close)
     window.addEventListener('resize', close)
     return () => {
       window.removeEventListener('mousedown', onDown, true)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('blur', close)
       window.removeEventListener('resize', close)
     }

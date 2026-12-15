@@ -43,7 +43,11 @@ export function ContextMenuHost() {
     if (!open) return
     const dismiss = () => close()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return close()
+      if (e.key === 'Escape') {
+        // Ahead of the dialog it opened over, which would close on the same key.
+        e.preventDefault()
+        return close()
+      }
       const step = ({ ArrowDown: 1, ArrowUp: -1, Home: 0, End: 0 } as Record<string, number>)[e.key]
       if (step === undefined || !ref.current) return
       // Focus only moves once the keyboard is used, so a mouse-opened menu keeps Copy and Paste working.
@@ -60,13 +64,13 @@ export function ContextMenuHost() {
     }
     const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close()
     window.addEventListener('mousedown', onDown, true)
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', dismiss)
     window.addEventListener('resize', dismiss)
     window.addEventListener('wheel', dismiss, true)
     return () => {
       window.removeEventListener('mousedown', onDown, true)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('blur', dismiss)
       window.removeEventListener('resize', dismiss)
       window.removeEventListener('wheel', dismiss, true)

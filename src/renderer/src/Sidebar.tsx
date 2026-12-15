@@ -309,8 +309,8 @@ export function Sidebar({
                 {t.sidebar.launchAll}
               </button>
             )}
-            <button className="icon" onClick={onEditCommands} title={t.sidebar.launchSettings}>
-              ⚙
+            <button className="icon" onClick={onEditCommands} title={t.sidebar.launchSettings} aria-label={t.sidebar.launchSettings}>
+              <Icon name="settings" size={14} />
             </button>
           </div>
         </div>
@@ -374,8 +374,8 @@ export function Sidebar({
         <div className="sidebar-section-head">
           <span className="sidebar-title">{t.sidebar.qa}</span>
           <div className="sidebar-section-actions">
-            <button className="icon" onClick={onOpenQa} title={t.sidebar.qaOpen}>
-              ⚙
+            <button className="icon" onClick={onOpenQa} title={t.sidebar.qaOpen} aria-label={t.sidebar.qaOpen}>
+              <Icon name="settings" size={14} />
             </button>
           </div>
         </div>
@@ -391,11 +391,11 @@ export function Sidebar({
         <div className="sidebar-project-head">
           <span className="sidebar-title">{t.sidebar.project}</span>
           <span className="sidebar-section-actions">
-            <button className="icon" onClick={onEditTemplates} title={t.sidebar.promptsSettings}>
-              ✎
+            <button className="icon" onClick={onEditTemplates} title={t.sidebar.promptsSettings} aria-label={t.sidebar.promptsSettings}>
+              <Icon name="pencil" size={14} />
             </button>
-            <button className="icon" onClick={onEditProject} title={t.sidebar.projectSettings}>
-              ⚙
+            <button className="icon" onClick={onEditProject} title={t.sidebar.projectSettings} aria-label={t.sidebar.projectSettings}>
+              <Icon name="settings" size={14} />
             </button>
           </span>
         </div>

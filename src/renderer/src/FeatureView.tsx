@@ -247,21 +247,30 @@ export function FeatureView({
             </span>
           </div>
           <p className="feature-meta">
-            {project?.name}
-            <span className="sep">/</span>
-            {git && git.ahead > 0 && (
-              <span className="num" title={t.git.ahead(git.ahead, git.upstream ?? '')}>
-                ↑{git.ahead}
-              </span>
-            )}
-            {git && git.behind > 0 && (
-              <span className="num" title={t.git.behind(git.behind, git.upstream ?? '')}>
-                ↓{git.behind}
-              </span>
-            )}
+            <span className="feature-where">
+              {project?.name}
+              {/* Switched from the status bar; here it only says where the agent works. */}
+              {(git?.branch || feature.branch) && (
+                <>
+                  <span className="sep">/</span>
+                  <code className="feature-branch" title={git?.branch || feature.branch}>
+                    {git?.branch || feature.branch}
+                  </code>
+                </>
+              )}
+              {git && git.ahead > 0 && (
+                <span className="num" title={t.git.ahead(git.ahead, git.upstream ?? '')}>
+                  ↑{git.ahead}
+                </span>
+              )}
+              {git && git.behind > 0 && (
+                <span className="num" title={t.git.behind(git.behind, git.upstream ?? '')}>
+                  ↓{git.behind}
+                </span>
+              )}
+            </span>
             {git && git.changes.length > 0 && (
               <>
-                <span className="sep">·</span>
                 <button className="link" onClick={onShowChanges}>
                   {t.git.changed(git.changes.length)}
                 </button>
@@ -271,7 +280,6 @@ export function FeatureView({
             <ArtifactsMenu artifacts={artifacts} />
             {feature.linear ? (
               <>
-                <span className="sep">·</span>
                 <a href={feature.linear.url} target="_blank" rel="noreferrer">
                   {feature.linear.identifier}
                 </a>
@@ -279,8 +287,7 @@ export function FeatureView({
             ) : (
               linearConnected && (
                 <>
-                  <span className="sep">·</span>
-                  <button className="link" onClick={() => onLinking(true)}>
+                    <button className="link" onClick={() => onLinking(true)}>
                     {t.feature.linkIssue}
                   </button>
                 </>
@@ -414,23 +421,30 @@ export function FeatureView({
             </button>
           </div>
           {/* Applies at once, to the turn in progress too. */}
-          <div className="composer-modes" role="group" aria-label={t.newFeature.permissions}>
-            <span>{t.newFeature.permissions}</span>
-            {PERMISSION_MODES.map((mode) => (
-              <button
-                key={mode}
-                className={`filter ${mode}${feature.permissionMode === mode ? ' selected' : ''}`}
-                aria-pressed={feature.permissionMode === mode}
-                title={t.modes[mode].hint}
-                onClick={() => void window.api.setPermissionMode(feature.id, mode)}
-              >
-                {t.modes[mode].label}
-              </button>
-            ))}
-            <span className="composer-modes-sep">{t.newFeature.model}</span>
-            <ModelPicker value={feature.agentModel} above onChange={(model) => void window.api.setAgentModel(feature.id, model)} />
-            <span className="composer-modes-sep">{t.newFeature.effort}</span>
-            <EffortPicker value={feature.agentEffort} above onChange={(effort) => void window.api.setAgentEffort(feature.id, effort)} />
+          <div className="composer-modes">
+            {/* Each label stays on the same line as what it names when the row wraps. */}
+            <span className="composer-field" role="group" aria-label={t.newFeature.permissions}>
+              <span className="composer-field-label">{t.newFeature.permissions}</span>
+              {PERMISSION_MODES.map((mode) => (
+                <button
+                  key={mode}
+                  className={`filter ${mode}${feature.permissionMode === mode ? ' selected' : ''}`}
+                  aria-pressed={feature.permissionMode === mode}
+                  title={t.modes[mode].hint}
+                  onClick={() => void window.api.setPermissionMode(feature.id, mode)}
+                >
+                  {t.modes[mode].label}
+                </button>
+              ))}
+            </span>
+            <span className="composer-field">
+              <span className="composer-field-label">{t.newFeature.model}</span>
+              <ModelPicker value={feature.agentModel} above onChange={(model) => void window.api.setAgentModel(feature.id, model)} />
+            </span>
+            <span className="composer-field">
+              <span className="composer-field-label">{t.newFeature.effort}</span>
+              <EffortPicker value={feature.agentEffort} above onChange={(effort) => void window.api.setAgentEffort(feature.id, effort)} />
+            </span>
           </div>
         </footer>
         </>

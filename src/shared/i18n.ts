@@ -104,7 +104,6 @@ const en = {
     commandPlaceholder: 'npm run dev',
     add: 'Add a command',
     remove: 'Remove this command',
-    autoTitle: 'Fill in automatically',
     autoBody:
       'Claude reads the project (manifests, scripts, docker-compose, README…) without changing anything and proposes the commands to launch. Review them before saving.',
     autoFill: 'Fill in automatically',
@@ -153,8 +152,33 @@ const en = {
     notLoggedIn: 'Not logged in',
     remove: 'Remove',
     projectTitle: 'Claude accounts',
-    projectHint: 'Agents of this project only run under the ticked accounts, so the others keep their tokens. None ticked: any account.',
-    unnamedDefault: 'Default login'
+    projectHint: 'Agents of this project only run under the accounts switched on, so the others keep their tokens. None on: any account.',
+    unnamedDefault: 'Default login',
+    active: 'Active',
+    makeActive: 'Use first',
+    makeActiveHint: 'New agents try this account first',
+    confirmRemove: 'Confirm removal',
+    addTitle: 'Add an account',
+    namePlaceholder: 'Work, Personal…',
+    projectAny: 'Any account',
+    projectSome: (n: number, total: number) => `${n} of ${total} accounts`,
+    projectOnlyDefault: 'Only the default login is set up. Add accounts to split agents between them.',
+    manage: 'Manage accounts'
+  },
+  settings: {
+    sections: {
+      general: 'General',
+      appearance: 'Appearance',
+      agents: 'Agents',
+      tokens: 'Token saver',
+      accounts: 'Claude accounts',
+      notifications: 'Notifications',
+      shortcuts: 'Shortcuts',
+      trash: 'Trash'
+    },
+    version: 'Version',
+    events: 'Notify when an agent…',
+    delivery: 'Delivery'
   },
   tokenSaver: {
     title: 'Token saver',
@@ -176,9 +200,9 @@ const en = {
     turnBudgetOff: 'Never'
   },
   statusbar: {
-    agents: (n: number) => `${n} ${n === 1 ? 'agent' : 'agents'}`,
     working: (n: number) => `${n} working`,
     waiting: (n: number) => `${n} waiting`,
+    waitingShort: 'to answer',
     done: (n: number) => `${n} done`,
     stopped: (n: number) => `${n} stopped`,
     queued: (n: number) => `${n} queued`,
@@ -924,6 +948,7 @@ const en = {
   usage: {
     title: 'Usage',
     lastDays: (n: number) => `Last ${n} days`,
+    period: (n: number) => `${n} d`,
     total: 'Total',
     byDay: 'Per day',
     byProject: 'Per project',
@@ -1093,7 +1118,6 @@ const fr: Dict = {
     commandPlaceholder: 'npm run dev',
     add: 'Ajouter une commande',
     remove: 'Retirer cette commande',
-    autoTitle: 'Remplir automatiquement',
     autoBody:
       'Claude lit le projet (manifestes, scripts, docker-compose, README…) sans rien modifier et propose les commandes à lancer. Relis-les avant d\'enregistrer.',
     autoFill: 'Remplir automatiquement',
@@ -1142,8 +1166,33 @@ const fr: Dict = {
     notLoggedIn: 'Non connecté',
     remove: 'Retirer',
     projectTitle: 'Comptes Claude',
-    projectHint: "Les agents de ce projet ne tournent que sous les comptes cochés, les autres gardent leurs tokens. Aucun coché : n'importe quel compte.",
-    unnamedDefault: 'Connexion par défaut'
+    projectHint: "Les agents de ce projet ne tournent que sous les comptes activés, les autres gardent leurs tokens. Aucun activé : n'importe quel compte.",
+    unnamedDefault: 'Connexion par défaut',
+    active: 'Actif',
+    makeActive: 'Utiliser en premier',
+    makeActiveHint: 'Les nouveaux agents essaient ce compte en premier',
+    confirmRemove: 'Confirmer le retrait',
+    addTitle: 'Ajouter un compte',
+    namePlaceholder: 'Travail, Perso…',
+    projectAny: "N'importe quel compte",
+    projectSome: (n, total) => `${n} compte${n > 1 ? 's' : ''} sur ${total}`,
+    projectOnlyDefault: "Seule la connexion par défaut est configurée. Ajoute des comptes pour répartir les agents entre eux.",
+    manage: 'Gérer les comptes'
+  },
+  settings: {
+    sections: {
+      general: 'Général',
+      appearance: 'Apparence',
+      agents: 'Agents',
+      tokens: 'Économie de tokens',
+      accounts: 'Comptes Claude',
+      notifications: 'Notifications',
+      shortcuts: 'Raccourcis',
+      trash: 'Corbeille'
+    },
+    version: 'Version',
+    events: 'Me prévenir quand un agent…',
+    delivery: 'Réception'
   },
   tokenSaver: {
     title: 'Économie de tokens',
@@ -1165,9 +1214,9 @@ const fr: Dict = {
     turnBudgetOff: 'Jamais'
   },
   statusbar: {
-    agents: (n) => `${n} agent${n > 1 ? 's' : ''}`,
     working: (n) => `${n} en cours`,
     waiting: (n) => `${n} en attente`,
+    waitingShort: 'à répondre',
     done: (n) => `${n} ${n > 1 ? 'terminés' : 'terminé'}`,
     stopped: (n) => `${n} ${n > 1 ? 'arrêtés' : 'arrêté'}`,
     queued: (n) => `${n} en file`,
@@ -1911,6 +1960,7 @@ const fr: Dict = {
   usage: {
     title: 'Usage',
     lastDays: (n) => `${n} derniers jours`,
+    period: (n) => `${n} j`,
     total: 'Total',
     byDay: 'Par jour',
     byProject: 'Par projet',

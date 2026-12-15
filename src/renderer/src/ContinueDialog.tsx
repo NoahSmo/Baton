@@ -44,12 +44,9 @@ export function ContinueDialog({ feature, onClose, onCreated }: Props) {
   useEffect(() => {
     setTitle(t.handoff.title(feature.title))
     void draft(false)
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
-    window.addEventListener('keydown', onKey)
     return () => {
       latest.current++
       window.api.cancelDraftHandoff(feature.id)
-      window.removeEventListener('keydown', onKey)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

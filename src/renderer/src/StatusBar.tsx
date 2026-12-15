@@ -92,38 +92,24 @@ export function StatusBar({ features, current, linear, onOpenLinear, sentry, onO
 
   return (
     <footer className="statusbar">
-      <span>
-        <span className="dot working still" /> {t.statusbar.working(count('working'))}
+      <span className="statusbar-counts">
+        <Count dot="working still" label={t.statusbar.working(count('working'))} n={count('working')} />
+        {count('waiting') > 0 ? (
+          <button className="statusbar-linear statusbar-count" title={`${t.statusbar.nextWaiting(count('waiting'))} · ${nextWaitingShortcut}`} onClick={onNextWaiting}>
+            <span className="dot waiting" /> <span className="num strong">{count('waiting')}</span> {t.statusbar.waitingShort} →
+          </button>
+        ) : (
+          <Count dot="waiting" label={t.statusbar.waiting(0)} n={0} />
+        )}
+        {count('queued') > 0 && <Count dot="queued" label={t.statusbar.queued(count('queued'))} n={count('queued')} />}
+        <Count dot="done" label={t.statusbar.done(count('done'))} n={count('done')} />
+        {count('error', 'limited') > 0 && <Count dot="error" label={t.statusbar.stopped(count('error', 'limited'))} n={count('error', 'limited')} />}
       </span>
-      {count('waiting') > 0 ? (
-        <button className="statusbar-linear" title={`${t.statusbar.nextWaiting(count('waiting'))} · ${nextWaitingShortcut}`} onClick={onNextWaiting}>
-          <span className="dot waiting" /> {t.statusbar.waiting(count('waiting'))} →
-        </button>
-      ) : (
-        <span>
-          <span className="dot waiting" /> {t.statusbar.waiting(0)}
-        </span>
-      )}
-      {count('queued') > 0 && (
-        <span>
-          <span className="dot queued" /> {t.statusbar.queued(count('queued'))}
-        </span>
-      )}
-      <span>
-        <span className="dot done" /> {t.statusbar.done(count('done'))}
-      </span>
-      {count('error', 'limited') > 0 && (
-        <span>
-          <span className="dot error" /> {t.statusbar.stopped(count('error', 'limited'))}
-        </span>
-      )}
       <span className="statusbar-sep" />
       {current && (current.feature.branch || current.git) && <BranchPicker feature={current.feature} git={current.git} above />}
       <span className="statusbar-stats">
-        {t.statusbar.agents(features.length)}
         {stats && (
           <>
-            {' · '}
             <span className="num">{stats.memoryMb} MB</span>
             {' · '}
             <span className="num">{stats.cpuPercent} % CPU</span>
@@ -195,14 +181,32 @@ export function StatusBar({ features, current, linear, onOpenLinear, sentry, onO
           {'>_'} {t.feature.terminal}
         </button>
       )}
-      <button className="statusbar-linear" onClick={onOpenLinear}>
+      {/* The name alone: who is connected is in the tooltip and the dialog. */}
+      <button
+        className="statusbar-linear"
+        title={linear.connected ? `Linear · ${linear.userName ?? t.statusbar.linearConnected}` : t.statusbar.connectLinear}
+        onClick={onOpenLinear}
+      >
         <span className={`dot ${linear.connected ? 'done' : ''}`} />
-        {linear.connected ? `Linear · ${linear.userName ?? t.statusbar.linearConnected}` : t.statusbar.connectLinear}
+        Linear
       </button>
-      <button className="statusbar-linear" onClick={onOpenSentry}>
+      <button
+        className="statusbar-linear"
+        title={sentry.connected ? `Sentry · ${sentry.orgName ?? sentry.org}` : t.statusbar.connectSentry}
+        onClick={onOpenSentry}
+      >
         <span className={`dot ${sentry.connected ? 'done' : ''}`} />
-        {sentry.connected ? `Sentry · ${sentry.orgName ?? sentry.org}` : t.statusbar.connectSentry}
+        Sentry
       </button>
     </footer>
+  )
+}
+
+/** One status as its dot and count; the words are in the tooltip, as in the sidebar filters. */
+function Count({ dot, label, n }: { dot: string; label: string; n: number }) {
+  return (
+    <span className={`statusbar-count${n ? '' : ' zero'}`} title={label} aria-label={label}>
+      <span className={`dot ${dot}`} /> <span className="num">{n}</span>
+    </span>
   )
 }

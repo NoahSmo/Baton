@@ -24,10 +24,7 @@ export function UsageDialog({ projects, features, onClose }: Props) {
   useEffect(() => {
     void window.api.turnCosts().then(setTurns)
     void window.api.usageAdvice().then(setAdvice)
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [])
 
   const summary = useMemo(() => summarizeUsage(turns ?? [], features, projects, Date.now(), days), [turns, features, projects, days])
   const peak = Math.max(0.0001, ...summary.byDay.map((d) => d.costUsd))
@@ -47,8 +44,8 @@ export function UsageDialog({ projects, features, onClose }: Props) {
           <h2 id="usage-title">{t.usage.title}</h2>
           <span className="lang-switch" role="group" aria-label={t.usage.title}>
             {PERIODS.map((n) => (
-              <button key={n} className={n === days ? 'selected' : ''} aria-pressed={n === days} onClick={() => setDays(n)}>
-                {n}
+              <button key={n} className={n === days ? 'selected' : ''} aria-pressed={n === days} title={t.usage.lastDays(n)} onClick={() => setDays(n)}>
+                {t.usage.period(n)}
               </button>
             ))}
           </span>

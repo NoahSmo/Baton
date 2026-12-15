@@ -63,22 +63,30 @@ export function CommandPalette({ entries, onClose }: Props) {
           value={query}
           placeholder={t.palette.placeholder}
           aria-label={t.palette.label}
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="palette-list"
+          aria-activedescendant={shown[current] ? `palette-${shown[current].id}` : undefined}
           onChange={(e) => {
             setQuery(e.target.value)
             setAt(0)
           }}
           onKeyDown={onKeyDown}
         />
-        <div className="palette-list" ref={list}>
+        <div className="palette-list" id="palette-list" role="listbox" aria-label={t.palette.label} ref={list}>
           {groups.map((group) => (
-            <div key={group}>
-              <div className="palette-group">{t.palette[group]}</div>
+            <div key={group} role="group" aria-label={t.palette[group]}>
+              <div className="palette-group" aria-hidden="true">
+                {t.palette[group]}
+              </div>
               {shown
                 .filter((e) => e.group === group)
                 .map((entry) => (
                   <div
                     key={entry.id}
-                    role="button"
+                    id={`palette-${entry.id}`}
+                    role="option"
+                    aria-selected={entry === shown[current]}
                     className={`palette-item${entry === shown[current] ? ' active' : ''}`}
                     onMouseMove={() => setAt(shown.indexOf(entry))}
                     onClick={() => choose(entry)}

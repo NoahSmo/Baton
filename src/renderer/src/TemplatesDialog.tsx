@@ -61,12 +61,12 @@ export function TemplatesDialog({ project, onClose, onSaved }: Props) {
               />
               <button
                 type="button"
-                className="icon"
+                className="icon-button danger"
                 title={t.templates.remove}
                 aria-label={t.templates.remove}
                 onClick={() => setRows((list) => list.filter((r) => r.id !== row.id))}
               >
-                <Icon name="close" />
+                <Icon name="trash" />
               </button>
             </div>
           ))}

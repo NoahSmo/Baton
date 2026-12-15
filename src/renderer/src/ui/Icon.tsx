@@ -21,7 +21,12 @@ const PATHS = {
   more: 'M3.5 8h.01M8 8h.01M12.5 8h.01',
   menu: 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11',
   'panel-right': 'M2.5 3h11v10h-11zM9.5 3v10',
-  artifact: 'M4 2.5h5l3 3v8H4zM9 2.5v3h3M6 9h4M6 11h2.5'
+  artifact: 'M4 2.5h5l3 3v8H4zM9 2.5v3h3M6 9h4M6 11h2.5',
+  user: 'M8 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 13.5c.6-2.3 2.6-3.5 5-3.5s4.4 1.2 5 3.5',
+  bell: 'M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3zM6.5 13.5a1.5 1.5 0 0 0 3 0',
+  keyboard: 'M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 9.5h6',
+  trash: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 9h6l.5-9',
+  contrast: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 2.5v11'
 } as const
 
 /** Brand marks, drawn filled in their own grid rather than stroked on the 16-unit one. */
