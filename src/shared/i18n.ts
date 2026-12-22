@@ -596,6 +596,8 @@ const en = {
     'claude-fable-5-1': { label: 'Fable 5.1', hint: 'The previous Fable. Uses up the usage limit fastest.' },
     'sonnet[1m]': { label: 'Sonnet (1M context)', hint: 'Sonnet with the 1M-token context window, for very large codebases' },
     'opus[1m]': { label: 'Opus (1M context)', hint: 'Opus with the 1M-token context window. Uses up the limit fastest' },
+    'claude-opus-5-6': { label: 'Opus 5.6', hint: 'Pinned to this version, even once a newer Opus comes out' },
+    'claude-sonnet-5-6': { label: 'Sonnet 5.6', hint: 'Pinned to this version, even once a newer Sonnet comes out' },
     'claude-opus-5-5': { label: 'Opus 5.5', hint: 'Pinned to this version, even once a newer Opus comes out' },
     'claude-sonnet-5-5': { label: 'Sonnet 5.5', hint: 'Pinned to this version, even once a newer Sonnet comes out' },
     'claude-haiku-5-5': { label: 'Haiku 5.5', hint: 'Pinned to this version, even once a newer Haiku comes out' }
@@ -1618,6 +1620,8 @@ const fr: Dict = {
     'claude-fable-5-1': { label: 'Fable 5.1', hint: "Le Fable précédent. Consomme la limite d'utilisation le plus vite." },
     'sonnet[1m]': { label: 'Sonnet (contexte 1M)', hint: 'Sonnet avec la fenêtre de contexte de 1M de tokens, pour les très gros dépôts' },
     'opus[1m]': { label: 'Opus (contexte 1M)', hint: 'Opus avec la fenêtre de contexte de 1M de tokens. Consomme la limite le plus vite' },
+    'claude-opus-5-6': { label: 'Opus 5.6', hint: "Figé sur cette version, même quand un Opus plus récent sort" },
+    'claude-sonnet-5-6': { label: 'Sonnet 5.6', hint: "Figé sur cette version, même quand un Sonnet plus récent sort" },
     'claude-opus-5-5': { label: 'Opus 5.5', hint: "Figé sur cette version, même quand un Opus plus récent sort" },
     'claude-sonnet-5-5': { label: 'Sonnet 5.5', hint: "Figé sur cette version, même quand un Sonnet plus récent sort" },
     'claude-haiku-5-5': { label: 'Haiku 5.5', hint: "Figé sur cette version, même quand un Haiku plus récent sort" }
