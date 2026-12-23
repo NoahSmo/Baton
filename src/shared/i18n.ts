@@ -46,7 +46,7 @@ const en = {
     limited: 'Usage limit reached'
   } as Partial<Record<FeatureStatus, string>>,
 
-  common: { cancel: 'Cancel', save: 'Save', delete: 'Delete' },
+  common: { cancel: 'Cancel', save: 'Save', delete: 'Delete', ok: 'OK' },
 
   topbar: { newProject: 'New project', waitingBadge: 'Agents waiting for an answer', search: 'Search', editor: 'Editor', menu: 'Show or hide the agents' },
 
@@ -877,6 +877,7 @@ const en = {
     deleteManyQuestion: (count: number) => `Delete ${count} agents?`,
     deleteManyDetail: 'Their worktrees will be deleted. Uncommitted changes are kept for 7 days in Settings › Trash. Their branches are kept.',
     deleteManyInPlaceDetail: 'Only the agents are removed. Your project folders are left untouched.',
+    deleteFailed: (title: string) => `“${title}” could not be deleted`,
     mergedRemoved: (branch: string) => `Merged: its worktree was removed. The branch ${branch} is kept.`,
     strayRemoved: (branch: string) => `A worktree left behind by an agent was removed. The branch ${branch} is kept.`,
     removeProjectQuestion: (name: string) => `Remove “${name}” from the app?`,
@@ -1084,7 +1085,7 @@ const fr: Dict = {
     limited: "Limite d'utilisation atteinte"
   },
 
-  common: { cancel: 'Annuler', save: 'Enregistrer', delete: 'Supprimer' },
+  common: { cancel: 'Annuler', save: 'Enregistrer', delete: 'Supprimer', ok: 'OK' },
 
   topbar: { newProject: 'Nouveau projet', waitingBadge: 'Agents en attente de réponse', search: 'Rechercher', editor: 'Éditeur', menu: 'Afficher ou masquer les agents' },
 
@@ -1913,6 +1914,7 @@ const fr: Dict = {
     deleteManyDetail:
       'Leurs worktrees seront supprimés. Les modifications non commitées sont gardées 7 jours dans Réglages › Corbeille. Leurs branches sont conservées.',
     deleteManyInPlaceDetail: "Seuls les agents sont supprimés. Tes dossiers de projet ne sont pas touchés.",
+    deleteFailed: (title) => `« ${title} » n'a pas pu être supprimé`,
     mergedRemoved: (branch) => `Mergé : son worktree a été supprimé. La branche ${branch} est conservée.`,
     strayRemoved: (branch) => `Un worktree laissé par un agent a été supprimé. La branche ${branch} est conservée.`,
     removeProjectQuestion: (name) => `Retirer « ${name} » de l'app ?`,

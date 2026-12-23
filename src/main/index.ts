@@ -393,14 +393,22 @@ function askConfirm(request: Omit<ConfirmRequest, 'id' | 'cancelLabel'>): Promis
   })
 }
 
+/** Tells the user something went wrong, through the same dialog with nothing to decline. */
+function showWarning(message: string, detail: string): void {
+  send('confirm:show', { id: ++lastConfirmId, message, detail, confirmLabel: t().common.ok, cancelLabel: '', danger: false } satisfies ConfirmRequest)
+}
+
 function unwatchGit(featureId: string): void {
   gitTreeWatchers.unwatch(featureId)
   gitDirWatchers.unwatch(featureId)
 }
 
+/** Agents whose deletion is under way: asking again for them must not start a second one. */
+const removing = new Set<string>()
+
 async function confirmRemoveFeatures(ids: string[]): Promise<boolean> {
   const { features, projects } = manager.getState()
-  const doomed = features.filter((f) => ids.includes(f.id))
+  const doomed = features.filter((f) => ids.includes(f.id) && !removing.has(f.id))
   if (!doomed.length) return false
   const inPlace = (feature: Feature) => {
     const project = projects.find((p) => p.id === feature.projectId)
@@ -417,7 +425,25 @@ async function confirmRemoveFeatures(ids: string[]): Promise<boolean> {
     danger: true
   })
   if (!confirmed) return false
-  for (const feature of doomed) await removeFeature(feature.id)
+  // Gone from the view at once: removing a worktree takes a while, and nothing should invite a second click meanwhile.
+  for (const feature of doomed) {
+    removing.add(feature.id)
+    send('feature:removed', feature.id)
+  }
+  void (async () => {
+    for (const feature of doomed) {
+      try {
+        await removeFeature(feature.id)
+      } catch (err) {
+        // Still known: it is shown again, as it was before the attempt.
+        const kept = manager.getState().features.find((f) => f.id === feature.id)
+        if (kept) send('feature', kept)
+        showWarning(t().native.deleteFailed(feature.title), err instanceof Error ? err.message : String(err))
+      } finally {
+        removing.delete(feature.id)
+      }
+    }
+  })()
   return true
 }
 
