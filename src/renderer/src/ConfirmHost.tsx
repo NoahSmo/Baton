@@ -40,11 +40,13 @@ export function ConfirmHost() {
           {request.detail}
         </p>
         <div className="dialog-actions">
-          {/* Focus starts on Cancel: Enter must never delete by accident. */}
-          <button autoFocus onClick={() => answer(false)}>
-            {request.cancelLabel}
-          </button>
-          <button className={request.danger ? 'danger-fill' : 'primary'} onClick={() => answer(true)}>
+          {/* Focus starts on Cancel: Enter must never delete by accident. A warning has nothing to decline. */}
+          {request.cancelLabel && (
+            <button autoFocus onClick={() => answer(false)}>
+              {request.cancelLabel}
+            </button>
+          )}
+          <button className={request.danger ? 'danger-fill' : 'primary'} autoFocus={!request.cancelLabel} onClick={() => answer(true)}>
             {request.confirmLabel}
           </button>
         </div>
