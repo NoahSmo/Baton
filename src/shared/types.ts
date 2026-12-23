@@ -372,6 +372,10 @@ export interface TurnCost {
   subagentTokens?: number
   /** Start of the message that began the turn. */
   prompt?: string
+  /** The agent was deleted since: what is left to name the cost by. */
+  deleted?: { title: string; projectId: string }
+  /** Spent summarising the conversation rather than on a turn. */
+  compaction?: boolean
 }
 
 /** A feature removed with changes nobody committed, kept for a while. */
@@ -1086,8 +1090,10 @@ export interface Api {
   cancelGitDraftCommit(featureId: string): void
   /** Whether the CLI of the feature's remote (`gh` or `glab`) is installed and signed in. */
   prSupport(featureId: string): Promise<PullRequestSupport>
-  /** Has Claude word the pull request of the branch. */
-  draftPullRequest(featureId: string): Promise<PullRequestDraft>
+  /** Branches of origin the pull request can target, and the one it does unless told otherwise. */
+  pullRequestBases(featureId: string): Promise<{ branches: string[]; base: string }>
+  /** Has Claude word the pull request of the branch, into `base` or the project's branch. */
+  draftPullRequest(featureId: string, base?: string): Promise<PullRequestDraft>
   cancelDraftPullRequest(featureId: string): void
   /** Pushes the branch if needed and opens the pull request; resolves with its URL. */
   createPullRequest(featureId: string, draft: PullRequestDraft): Promise<string>

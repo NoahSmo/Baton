@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { projectNames } from '../../shared/linear'
 import { shortcutLabel } from '../../shared/shortcuts'
-import { arrangeFeatures, SIDEBAR_SORTS, type SidebarSort } from '../../shared/features'
+import { arrangeFeatures, SIDEBAR_SORTS, STALE_DAYS, STALE_MS, staleFeatures, type SidebarSort } from '../../shared/features'
 import type { Feature, FeatureStatus, Project, QaRun, TerminalTarget } from '../../shared/types'
 import { openContextMenu } from './contextMenu'
 import { formatUsd } from '../../shared/format'
@@ -194,6 +194,25 @@ export function Sidebar({
     if (checked.length && (await window.api.removeFeatures(checked))) endSelection()
   }
 
+  // Turned down, the suggestion to archive finished agents stays away for as long as it takes one to go stale.
+  const snoozeKey = `archive-snooze:${project.id}`
+  const [, refreshSnooze] = useState(0)
+  const [tidying, setTidying] = useState(false)
+  const snoozed = Date.now() - Number(localStorage.getItem(snoozeKey) ?? 0) < STALE_MS
+  const stale = snoozed || picking ? [] : staleFeatures(features, Date.now())
+
+  function snoozeArchiving() {
+    localStorage.setItem(snoozeKey, String(Date.now()))
+    refreshSnooze((n) => n + 1)
+  }
+
+  async function archiveStale() {
+    setTidying(true)
+    // One at a time: each may have a worktree to set aside, in the same repository.
+    for (const f of stale) await window.api.setFeatureArchived(f.id, true).catch(() => {})
+    setTidying(false)
+  }
+
   const toggle = (status: FeatureStatus) =>
     onStatuses(active.includes(status) ? active.filter((s) => s !== status) : [...active, status])
 
@@ -355,6 +374,17 @@ export function Sidebar({
         {shown.map(row)}
         {!features.length && <p className="sidebar-empty">{t.sidebar.none}</p>}
         {features.length > 0 && !shown.length && !archived.length && <p className="sidebar-empty">{t.sidebar.noMatch}</p>}
+        {stale.length > 0 && (
+          <div className="sidebar-tidy">
+            <span>{t.sidebar.stale(stale.length, STALE_DAYS)}</span>
+            <button className="link" disabled={tidying} title={stale.map((f) => f.title).join('\n')} onClick={() => void archiveStale()}>
+              {t.sidebar.archiveStale}
+            </button>
+            <button className="link" disabled={tidying} onClick={snoozeArchiving}>
+              {t.sidebar.staleLater}
+            </button>
+          </div>
+        )}
         {archived.length > 0 && (
           <details className="archive">
             <summary>{t.sidebar.archived(archived.length)}</summary>

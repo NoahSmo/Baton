@@ -58,6 +58,15 @@ export function arrangeFeatures(features: Feature[], view: FeatureView): { shown
   return { shown: sorted.filter((f) => !f.archived), archived: sorted.filter((f) => f.archived) }
 }
 
+/** Days an agent stays finished before archiving it is suggested. */
+export const STALE_DAYS = 7
+export const STALE_MS = STALE_DAYS * 24 * 60 * 60 * 1000
+
+/** Agents that finished and that nobody touched for a week. Pinned ones are kept in sight on purpose. */
+export function staleFeatures(features: Feature[], now: number): Feature[] {
+  return features.filter((f) => f.status === 'done' && !f.archived && !f.pinned && now - f.updatedAt >= STALE_MS)
+}
+
 /** The agent that has waited longest for an answer, other than the one on screen. */
 export function nextWaiting(features: Feature[], currentId: string | null): Feature | null {
   const waiting = features.filter((f) => f.status === 'waiting' && f.id !== currentId && !f.archived)

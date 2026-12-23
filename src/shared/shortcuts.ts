@@ -5,6 +5,7 @@ export type ShortcutAction =
   | 'toggleEditor'
   | 'toggleSidebar'
   | 'approve'
+  | 'ship'
   | 'nextWaiting'
   | 'searchSidebar'
   | 'searchConversation'
@@ -30,6 +31,7 @@ export const SHORTCUT_LIST: ShortcutAction[] = [
   'toggleEditor',
   'toggleSidebar',
   'approve',
+  'ship',
   'searchSidebar',
   'searchConversation',
   'palette'
@@ -42,6 +44,7 @@ export function resolveShortcut(e: KeyLike, mac: boolean): ShortcutAction | null
   const key = e.key.toLowerCase()
   if (e.shiftKey) {
     if (key === 'f') return 'searchSidebar'
+    if (e.code === 'Enter') return 'ship'
     return null
   }
   const digit = /^Digit([1-9])$/.exec(e.code)
@@ -78,6 +81,7 @@ const KEYS: Record<string, string> = {
   toggleEditor: 'E',
   toggleSidebar: 'B',
   approve: '⏎',
+  ship: '⇧⏎',
   nextWaiting: 'J',
   searchSidebar: '⇧F',
   searchConversation: 'F',

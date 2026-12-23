@@ -33,8 +33,9 @@ import { cleanError } from './NewFeatureDialog'
 import { statusText } from './Sidebar'
 import { PermissionCard } from './PermissionCard'
 import { attachTerminal, closeTerminal, fitTerminal, openTerminal, useCliTab, type TerminalTab } from './terminalStore'
+import { DEFAULT_ACCOUNT } from '../../shared/accounts'
 import { TemplateChips } from './TemplatesDialog'
-import { buildTranscript, groupTools, toolState, toolSummary, type Block, type Item, type ToolItem, type Todo } from './transcript'
+import { buildTranscript, followUp, groupTools, toolState, toolSummary, type Block, type Item, type ToolItem, type Todo } from './transcript'
 import { toMessageAttachments, useAttachments } from './useAttachments'
 
 interface Props {
@@ -168,6 +169,22 @@ export function FeatureView({
     attachments.clear()
     pinned.current = true
     void window.api.send(feature.id, text, toMessageAttachments(attachments.drafts))
+  }
+
+  const next = useMemo(() => (busy || feature.status === 'limited' ? null : followUp(items)), [busy, feature.status, items])
+  /** Signing in from here: the turn it answers for, so that a later failure offers it again. */
+  const [login, setLogin] = useState<{ seq: number; state: 'waiting' | 'done' | 'failed' } | null>(null)
+  const lastSeq = items.at(-1)?.seq ?? 0
+  const loginState = login?.seq === lastSeq ? login.state : null
+  async function signIn() {
+    const seq = lastSeq
+    setLogin({ seq, state: 'waiting' })
+    const status = await window.api.loginClaudeAccount(feature.accountId ?? DEFAULT_ACCOUNT).catch(() => null)
+    setLogin({ seq, state: status?.loggedIn ? 'done' : 'failed' })
+  }
+  function sendAgain(text: string) {
+    pinned.current = true
+    void window.api.send(feature.id, text)
   }
 
   const stop = () => void window.api.interrupt(feature.id)
@@ -359,6 +376,26 @@ export function FeatureView({
               </div>
             )}
             {feature.status === 'working' && !stream && <div className="thinking">{t.feature.working}</div>}
+            {next && !stream && (
+              <div className="follow-up">
+                {next.login && loginState !== 'done' && (
+                  <button className="primary" disabled={loginState === 'waiting'} title={t.feature.reconnectHint} onClick={() => void signIn()}>
+                    {loginState === 'waiting' ? t.accounts.loggingIn : t.feature.reconnect}
+                  </button>
+                )}
+                <button onClick={() => sendAgain(t.notice.resume)}>{t.notice.resume}</button>
+                {next.retry !== null && (
+                  <button title={t.feature.retryHint} onClick={() => sendAgain(next.retry!)}>
+                    {t.feature.retryTurn}
+                  </button>
+                )}
+                {(loginState === 'done' || loginState === 'failed') && (
+                  <span className="hint" role="status">
+                    {loginState === 'done' ? t.accounts.loggedIn : t.feature.reconnectFailed}
+                  </span>
+                )}
+              </div>
+            )}
             {background.length > 0 && (
               <div className="background-tasks">
                 <div className="background-title">{t.feature.backgroundRunning(background.length)}</div>

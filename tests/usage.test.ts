@@ -29,6 +29,13 @@ describe('summarizeUsage', () => {
     expect(byDay.map((d) => d.costUsd)).toEqual([0, 2.5, 4])
   })
 
+  it('names what a deleted agent cost, and counts it in its project', () => {
+    const deleted = { title: 'Old one', projectId: 'p2' }
+    const s = summarizeUsage([{ featureId: 'gone', at: now, costUsd: 3, deleted }], features, projects, now, 3)
+    expect(s.byFeature).toEqual([{ id: 'gone', name: 'Old one', costUsd: 3 }])
+    expect(s.byProject).toEqual([{ id: 'p2', name: 'Beta', costUsd: 3 }])
+  })
+
   it('adds up by project and by feature, biggest first, over the window only', () => {
     const s = summarizeUsage(turns, features, projects, now, 3)
     expect(s.byProject).toEqual([

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildTranscript, groupTools, pendingRequest, toolState, toolSummary, type Item } from '../src/renderer/src/transcript'
+import { buildTranscript, followUp, groupTools, pendingRequest, toolState, toolSummary, type Item } from '../src/renderer/src/transcript'
 import { DICTS } from '../src/shared/i18n'
 import type { StoredEvent, UiEvent } from '../src/shared/types'
 
@@ -199,5 +199,36 @@ describe('turn budget', () => {
     expect(items[0]).toMatchObject({ type: 'note', tone: 'warn', resume: true })
     expect((items[0] as { text: string }).text).toContain('10M tokens en 64 requêtes')
     expect(items[1]).toMatchObject({ type: 'turn_end', stats })
+  })
+})
+
+describe('followUp', () => {
+  const user: UiEvent = { kind: 'user', text: 'fix it' }
+  const result = (isError: boolean): UiEvent => ({ kind: 'result', isError, interrupted: false, text: isError ? 'API error' : 'done', turnCostUsd: 0 })
+  const after = (...events: UiEvent[]) => followUp(build(journal(events)).items)
+
+  it('offers to carry on after a turn, and to retry a failed one', () => {
+    expect(after(user, result(false))).toEqual({ retry: null, login: false })
+    expect(after(user, result(true))).toEqual({ retry: 'fix it', login: false })
+    expect(after(user, { kind: 'error', message: 'crashed' })).toEqual({ retry: 'fix it', login: false })
+  })
+
+  it('only looks at the last message', () => {
+    expect(after(user, result(true), { kind: 'user', text: 'again' }, result(false))).toEqual({ retry: null, login: false })
+    expect(after(user, result(false), { kind: 'user', text: 'again' })).toBeNull()
+    expect(after()).toBeNull()
+  })
+
+  it('offers to sign in when the login is what failed', () => {
+    const expired = 'Failed to authenticate: OAuth session expired and could not be refreshed'
+    const refused: UiEvent = { kind: 'result', isError: true, interrupted: false, text: expired, turnCostUsd: 0 }
+    expect(after(user, refused)).toEqual({ retry: 'fix it', login: true })
+    // An agent writing about it is not one refused for it.
+    expect(after(user, { kind: 'assistant_text', text: expired }, result(false))).toEqual({ retry: null, login: false })
+  })
+
+  it('does not retry a message without its attachments, nor double the button of a paused turn', () => {
+    expect(after({ ...user, images: [{} as never] }, result(true))).toEqual({ retry: null, login: false })
+    expect(after(user, { kind: 'notice', notice: { code: 'turn_paused', tokens: 1, requests: 1 } }, result(false))).toBeNull()
   })
 })

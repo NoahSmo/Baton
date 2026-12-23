@@ -29,7 +29,8 @@ export function UsageDialog({ projects, features, onClose }: Props) {
   const summary = useMemo(() => summarizeUsage(turns ?? [], features, projects, Date.now(), days), [turns, features, projects, days])
   const peak = Math.max(0.0001, ...summary.byDay.map((d) => d.costUsd))
   const costliest = useMemo(() => costliestTurns(turns ?? [], Date.now(), days), [turns, days])
-  const featureTitle = (id: string) => features.find((f) => f.id === id)?.title ?? ''
+  const agentTitle = (turn: TurnCost) => turn.deleted?.title ?? features.find((f) => f.id === turn.featureId)?.title ?? ''
+  const turnTitle = (turn: TurnCost) => (turn.compaction ? t.usage.compaction : turn.prompt ? `« ${turn.prompt.split('\n')[0]} »` : agentTitle(turn))
   const adviceLine = (a: UsageAdvice) => {
     const text =
       a.code === 'output_style' ? t.usage.adviceText.output_style(a.plugin) : a.code === 'high_effort' ? t.usage.adviceText.high_effort(a.level) : t.usage.adviceText[a.code]()
@@ -75,11 +76,11 @@ export function UsageDialog({ projects, features, onClose }: Props) {
               <>
                 <h3 className="usage-title">{t.usage.costliest}</h3>
                 <div className="usage-rows">
-                  {costliest.turns.map((turn) => (
-                    <div key={`${turn.featureId}-${turn.at}`} className="usage-row usage-turn">
-                      <span className="usage-name" title={turn.prompt ?? featureTitle(turn.featureId)}>
-                        {turn.prompt ? `« ${turn.prompt.split('\n')[0]} »` : featureTitle(turn.featureId)}
-                        <span className="hint"> · {featureTitle(turn.featureId)}</span>
+                  {costliest.turns.map((turn, i) => (
+                    <div key={i} className="usage-row usage-turn">
+                      <span className="usage-name" title={turn.prompt ?? turnTitle(turn)}>
+                        {turnTitle(turn)}
+                        {(turn.compaction || turn.prompt) && <span className="hint"> · {agentTitle(turn)}</span>}
                       </span>
                       <span className="num hint">{turn.requests ? t.usage.turnFigures(turn.requests, turn.tokens ?? 0) : ''}</span>
                       <span className="num">{formatUsd(turn.costUsd)}</span>

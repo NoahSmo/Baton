@@ -4,6 +4,7 @@ import { useT } from './i18n'
 import { cleanError } from './NewFeatureDialog'
 import { ConflictDialog } from './ConflictDialog'
 import { PullRequestDialog } from './PullRequestDialog'
+import { mergeBlock } from './PullRequestStatusCard'
 import { Icon } from './ui/Icon'
 import { DialogClose } from './DialogClose'
 
@@ -14,15 +15,35 @@ interface Props {
   variant?: 'inline' | 'commit' | 'sync'
 }
 
+/** Whether Ship has anything to do: changes to commit, commits to push or a pull request to open. */
+export function canShip(feature: Feature, git: GitStatus | null): boolean {
+  return Boolean(git?.branch) && (git!.changes.length > 0 || git!.ahead > 0 || !git!.upstream || !feature.prUrl)
+}
+
 /** Pull, push and commit of the feature's worktree, as buttons next to its branch. */
 export function GitActions({ feature, git, variant = 'inline' }: Props) {
   const t = useT()
-  const [running, setRunning] = useState<'pull' | 'push' | 'ship' | null>(null)
+  const [running, setRunning] = useState<'pull' | 'push' | 'ship' | 'merge' | null>(null)
   const [shipStep, setShipStep] = useState<'commit' | 'push' | 'pr'>('commit')
   const [error, setError] = useState<string | null>(null)
   const [committing, setCommitting] = useState(false)
   const [openingPr, setOpeningPr] = useState(false)
   const [conflicts, setConflicts] = useState<ConflictCheck | null>(null)
+
+  // The palette and the shortcut act through the header's buttons, the one instance always on screen.
+  const commands = useRef({ ship, merge })
+  commands.current = { ship, merge }
+  useEffect(() => {
+    if (variant !== 'inline') return
+    const onShip = () => void commands.current.ship()
+    const onMerge = () => void commands.current.merge()
+    window.addEventListener('baton:ship', onShip)
+    window.addEventListener('baton:merge', onMerge)
+    return () => {
+      window.removeEventListener('baton:ship', onShip)
+      window.removeEventListener('baton:merge', onMerge)
+    }
+  }, [variant])
 
   if (!git || !git.branch) return null
 
@@ -54,6 +75,7 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
 
   /** Commit of every change, push and pull request in one go, each worded by Claude without a dialog. */
   async function ship() {
+    if (running || !canShip(feature, git)) return
     setRunning('ship')
     setError(null)
     try {
@@ -79,6 +101,23 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
         if (!draft.title) throw new Error(t.pr.draftFailed)
         await window.api.createPullRequest(feature.id, draft)
       }
+    } catch (err) {
+      setError(cleanError(err))
+    } finally {
+      setRunning(null)
+    }
+  }
+
+  /** Squash and merge, once the host says nothing stands in the way. The main process asks first. */
+  async function merge() {
+    if (running || !feature.prUrl) return
+    setRunning('merge')
+    setError(null)
+    try {
+      const pr = await window.api.pullRequestStatus(feature.id)
+      const blocked = pr && mergeBlock(pr, t)
+      if (!pr || blocked) throw new Error(blocked || t.pr.mergeFailed)
+      await window.api.mergePullRequest(feature.id, 'squash')
     } catch (err) {
       setError(cleanError(err))
     } finally {
@@ -113,7 +152,7 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
         {variant === 'inline' && commitButton}
         {feature.prUrl ? (
           <a className="git-action" href={feature.prUrl} target="_blank" rel="noreferrer" title={t.pr.open}>
-            PR ↗
+            {running === 'merge' ? t.pr.merging : 'PR ↗'}
           </a>
         ) : (
           <button className="git-action" disabled={Boolean(running)} title={t.pr.createHint} onClick={() => void startPr()}>
@@ -122,7 +161,7 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
         )}
         <button
           className="git-action"
-          disabled={Boolean(running) || (!git.changes.length && !canPush && Boolean(feature.prUrl))}
+          disabled={Boolean(running) || !canShip(feature, git)}
           title={t.pr.shipHint}
           onClick={() => void ship()}
         >

@@ -106,6 +106,7 @@ export class Store {
 
   constructor(file: string) {
     this.db = new DatabaseSync(file)
+    const countedBefore = this.db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'kept_costs'`).get()
     this.db.exec(`
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS projects (
@@ -148,6 +149,18 @@ export class Store {
         started_at INTEGER NOT NULL,
         ended_at INTEGER
       );
+      -- Spending no turn of the journal accounts for: compactions, and the turns of deleted agents.
+      CREATE TABLE IF NOT EXISTS kept_costs (
+        feature_id TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        title TEXT,
+        at INTEGER NOT NULL,
+        cost_usd REAL NOT NULL,
+        requests INTEGER,
+        tokens INTEGER,
+        subagent_tokens INTEGER,
+        compaction INTEGER NOT NULL DEFAULT 0
+      );
     `)
     this.addColumns('features', [
       'account_id TEXT',
@@ -164,6 +177,26 @@ export class Store {
       'context_usage TEXT'
     ])
     this.addColumns('projects', ['color TEXT', 'linear_label_id TEXT', 'linear_label_name TEXT', 'linear_labels TEXT', 'linear_projects TEXT', 'commands TEXT', 'templates TEXT', 'worktrees INTEGER', 'qa TEXT', 'image TEXT', 'account_ids TEXT', 'pull_branch TEXT', 'connectors INTEGER'])
+    if (!countedBefore) this.recoverCompactionCosts()
+  }
+
+  /**
+   * Compactions used to be added to an agent's total only. What its turns do not explain is
+   * theirs: it is shared evenly among them, since each one's own cost was not kept.
+   */
+  private recoverCompactionCosts(): void {
+    this.db.exec(`
+      INSERT INTO kept_costs (feature_id, project_id, at, cost_usd, compaction)
+      SELECT f.id, f.project_id, e.at, f.missing / COUNT(*) OVER (PARTITION BY f.id), 1
+      FROM (
+        SELECT id, project_id, cost_usd - COALESCE((
+          SELECT SUM(json_extract(r.payload, '$.turnCostUsd')) FROM events r
+          WHERE r.feature_id = features.id AND json_extract(r.payload, '$.kind') = 'result'
+        ), 0) AS missing FROM features
+      ) f
+      JOIN events e ON e.feature_id = f.id AND json_extract(e.payload, '$.notice.code') = 'context_compacted'
+      WHERE f.missing > 0.001
+    `)
   }
 
   /** Columns added after the first release; databases created before them are upgraded in place. */
@@ -292,9 +325,34 @@ export class Store {
     this.db.prepare('UPDATE features SET context_usage = ? WHERE id = ?').run(JSON.stringify(snapshot), featureId)
   }
 
+  /** Deletes an agent and its history. What it cost stays, under its title. */
   deleteFeature(id: string): void {
-    this.db.prepare('DELETE FROM events WHERE feature_id = ?').run(id)
-    this.db.prepare('DELETE FROM features WHERE id = ?').run(id)
+    this.db.exec('BEGIN')
+    try {
+      this.db.prepare('UPDATE kept_costs SET title = (SELECT title FROM features WHERE id = ?) WHERE feature_id = ?').run(id, id)
+      this.db
+        .prepare(
+          `INSERT INTO kept_costs (feature_id, project_id, title, at, cost_usd, requests, tokens, subagent_tokens)
+           SELECT f.id, f.project_id, f.title, e.at, json_extract(e.payload, '$.turnCostUsd'), json_extract(e.payload, '$.stats.requests'),
+             json_extract(e.payload, '$.stats.tokens'), json_extract(e.payload, '$.stats.subagentTokens')
+           FROM events e JOIN features f ON f.id = e.feature_id
+           WHERE f.id = ? AND json_extract(e.payload, '$.kind') = 'result' AND json_extract(e.payload, '$.turnCostUsd') > 0`
+        )
+        .run(id)
+      this.db.prepare('DELETE FROM events WHERE feature_id = ?').run(id)
+      this.db.prepare('DELETE FROM features WHERE id = ?').run(id)
+      this.db.exec('COMMIT')
+    } catch (err) {
+      this.db.exec('ROLLBACK')
+      throw err
+    }
+  }
+
+  /** Records what summarising an agent's context cost: it belongs to no turn. */
+  addCompactionCost(feature: Pick<Feature, 'id' | 'projectId'>, costUsd: number): void {
+    this.db
+      .prepare('INSERT INTO kept_costs (feature_id, project_id, at, cost_usd, compaction) VALUES (?, ?, ?, ?, 1)')
+      .run(feature.id, feature.projectId, Date.now(), costUsd)
   }
 
   appendEvent(featureId: string, event: UiEvent): StoredEvent {
@@ -313,7 +371,7 @@ export class Store {
     return (row?.at as number | null) ?? null
   }
 
-  /** Cost of every finished turn of every feature still around. */
+  /** Cost of every finished turn and compaction, those of deleted agents included. */
   listTurnCosts(): TurnCost[] {
     const rows = this.db
       .prepare(
@@ -329,10 +387,15 @@ export class Store {
          WHERE json_extract(payload, '$.kind') = 'result' AND json_extract(payload, '$.turnCostUsd') > 0`
       )
       .all() as Row[]
-    return rows.map((r) => ({
+    const kept = this.db
+      .prepare('SELECT feature_id, project_id, title, at, cost_usd AS cost, requests, tokens, subagent_tokens, compaction FROM kept_costs')
+      .all() as Row[]
+    return [...rows, ...kept].map((r) => ({
       featureId: r.feature_id as string,
       at: r.at as number,
       costUsd: r.cost as number,
+      ...(typeof r.title === 'string' ? { deleted: { title: r.title, projectId: r.project_id as string } } : {}),
+      ...(r.compaction ? { compaction: true } : {}),
       ...(typeof r.requests === 'number' ? { requests: r.requests, tokens: r.tokens as number, subagentTokens: (r.subagent_tokens as number | null) ?? 0 } : {}),
       ...(typeof r.prompt === 'string' ? { prompt: r.prompt } : {})
     }))

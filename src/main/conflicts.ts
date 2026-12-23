@@ -66,8 +66,10 @@ async function refExists(root: string, ref: string): Promise<boolean> {
   return git(root, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`).then(() => true, () => false)
 }
 
-/** The remote branch work gets merged into: the remote's default branch, else main or master. */
-async function trunkOf(root: string, remote: string): Promise<string | null> {
+/** The remote branch work gets merged into: the project's own choice, the remote's default branch, else main or master. */
+async function trunkOf(root: string, remote: string, preferred?: string | null): Promise<string | null> {
+  // On the preferred branch itself, work goes to the default one.
+  if (preferred && preferred !== (await git(root, 'branch', '--show-current').catch(() => '')) && (await refExists(root, `${remote}/${preferred}`))) return `${remote}/${preferred}`
   const head = await git(root, 'symbolic-ref', '--short', `refs/remotes/${remote}/HEAD`).catch(() => '')
   for (const ref of [head, `${remote}/main`, `${remote}/master`]) {
     if (ref && (await refExists(root, ref))) return ref
@@ -80,12 +82,12 @@ async function trunkOf(root: string, remote: string): Promise<string | null> {
  * conflicts: the upstream first (a push is refused while it is ahead), then the
  * trunk the branch will be merged into. Nothing in the worktree is touched.
  */
-export async function checkConflicts(root: string): Promise<ConflictCheck | null> {
+export async function checkConflicts(root: string, preferred?: string | null): Promise<ConflictCheck | null> {
   await fetchRemotes(root)
   const { branch, upstream } = await gitStatus(root)
   if (!branch) return null
   const remote = upstream?.split('/')[0] ?? 'origin'
-  const trunk = await trunkOf(root, remote)
+  const trunk = await trunkOf(root, remote, preferred)
   // The branch's own remote twin is the upstream, not a trunk to merge in.
   const targets = [upstream, trunk === `${remote}/${branch}` ? null : trunk]
   for (const target of new Set(targets)) {
@@ -125,12 +127,12 @@ export async function abortMerge(root: string): Promise<void> {
  * left open and uncommitted: the user reads the recap, edits what they want, and
  * only `finishMerge` commits. Any failure here puts the worktree back as it was.
  */
-export async function resolveConflicts(root: string, target: string, abort: AbortController): Promise<ConflictResolution> {
+export async function resolveConflicts(root: string, target: string, abort: AbortController, preferred?: string | null): Promise<ConflictResolution> {
   if ((await gitStatus(root)).changes.some((c) => c.kind !== 'untracked')) {
     throw new Error('Commit your changes before merging')
   }
   // Only a ref the check named reaches the command line.
-  const check = await checkConflicts(root)
+  const check = await checkConflicts(root, preferred)
   if (!check || check.target !== target) throw new Error('No conflict with ' + target)
   await git(root, 'merge', '--no-commit', '--no-ff', target).catch((err: { stderr?: string }) => {
     // Conflicts make the merge exit 1; it is then open, which is what is wanted.

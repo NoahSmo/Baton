@@ -15,18 +15,19 @@ export function PullRequestDialog({ feature, onClose }: Props) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [base, setBase] = useState('')
+  const [bases, setBases] = useState<string[]>([])
   const [drafting, setDrafting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const typed = useRef(false)
   const latest = useRef(0)
 
-  async function draft(force: boolean) {
+  async function draft(force: boolean, into = base) {
     const run = ++latest.current
     setDrafting(true)
     setError(null)
     try {
-      const out = await window.api.draftPullRequest(feature.id)
+      const out = await window.api.draftPullRequest(feature.id, into || undefined)
       if (run !== latest.current) return
       setBase(out.base)
       if (!out.title) setError(t.pr.draftFailed)
@@ -44,12 +45,31 @@ export function PullRequestDialog({ feature, onClose }: Props) {
 
   useEffect(() => {
     void draft(false)
+    // Known before the draft, and without it: the text can be written by hand.
+    window.api.pullRequestBases(feature.id).then(
+      (found) => {
+        setBases(found.branches)
+        setBase((current) => current || found.base)
+      },
+      () => {}
+    )
     return () => {
       latest.current++
       window.api.cancelDraftPullRequest(feature.id)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  /** The text describes what the target lacks: it is written again, unless the user made it theirs. */
+  function changeBase(into: string) {
+    setBase(into)
+    if (typed.current) {
+      // A draft still running was for the other branch, and would put it back.
+      latest.current++
+      window.api.cancelDraftPullRequest(feature.id)
+      setDrafting(false)
+    } else void draft(false, into)
+  }
 
   async function create() {
     setBusy(true)
@@ -71,9 +91,17 @@ export function PullRequestDialog({ feature, onClose }: Props) {
         <DialogClose onClose={onClose} disabled={busy} />
         <h2 id="pr-title">{t.pr.title}</h2>
         <p className="hint">
-          {feature.branch}
-          {base && ` · ${t.pr.into(base)}`} · {t.pr.hint}
+          {feature.branch} · {t.pr.hint}
         </p>
+        <label htmlFor="pr-base">{t.pr.baseLabel}</label>
+        <select id="pr-base" value={base} disabled={!base || busy} onChange={(e) => changeBase(e.target.value)}>
+          {!bases.includes(base) && <option value={base}>{base || '…'}</option>}
+          {bases.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
         <div className="commit-head">
           <label>{t.pr.titleLabel}</label>
           <button className="link" disabled={drafting || busy} onClick={() => void draft(true)}>

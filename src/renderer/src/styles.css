@@ -1481,6 +1481,17 @@ button.link:hover:not(:disabled) {
   color: var(--faint);
 }
 
+.follow-up {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.follow-up .hint {
+  margin: 0;
+}
+
 .note .link {
   margin-left: 8px;
 }
@@ -4112,6 +4123,24 @@ button.toggled:hover:not(:disabled) {
     opacity: 0;
     transform: translateY(6px);
   }
+}
+
+.sidebar-tidy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 8px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.sidebar-tidy > span {
+  flex-basis: 100%;
+}
+
+.sidebar-tidy button.link {
+  font-size: var(--fs-sm);
 }
 
 details.archive {

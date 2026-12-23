@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import type { AgentSettings } from '../shared/agentSettings'
 import type { Feature, TrashEntry } from '../shared/types'
 import { resolveInside } from './files'
 import { gitStatus } from './git'
@@ -16,7 +17,13 @@ const MAX_UNTRACKED_BYTES = 20 * 1024 * 1024
 interface Meta extends TrashEntry {
   /** Commit the branch was at, to recreate it if it disappears. */
   head: string
+  /** What the agent ran with, given back on restoring. Missing from the backups of older versions. */
+  settings?: AgentSettings
+  linear?: Feature['linear']
 }
+
+/** What the renderer is shown of a backup. */
+const toEntry = ({ head: _head, settings: _settings, linear: _linear, ...entry }: Meta): TrashEntry => entry
 
 const PATCH = 'changes.patch'
 const UNTRACKED = 'untracked'
@@ -80,11 +87,12 @@ export async function saveToTrash(trashRoot: string, feature: Feature, projectNa
     projectName,
     deletedAt: Date.now(),
     files,
-    head
+    head,
+    settings: { model: feature.agentModel, effort: feature.agentEffort, permissionMode: feature.permissionMode },
+    linear: feature.linear
   }
   await writeFile(join(dir, 'meta.json'), JSON.stringify(meta, null, 2))
-  const { head: _head, ...entry } = meta
-  return entry
+  return toEntry(meta)
 }
 
 export async function readMeta(trashRoot: string, id: string): Promise<Meta | null> {
@@ -106,7 +114,7 @@ export async function listTrash(trashRoot: string, now = Date.now()): Promise<Tr
     if (!meta || now - meta.deletedAt > TRASH_DAYS * DAY_MS) await rm(join(trashRoot, name), { recursive: true, force: true })
     else entries.push(meta)
   }
-  return entries.sort((a, b) => b.deletedAt - a.deletedAt).map(({ head: _head, ...entry }) => entry)
+  return entries.sort((a, b) => b.deletedAt - a.deletedAt).map(toEntry)
 }
 
 export const discardTrash = (trashRoot: string, id: string) =>

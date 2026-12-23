@@ -44,9 +44,9 @@ Guru (formerly Baton) is a desktop app for people who work with several [Claude 
 
 - **One agent per feature.** Each runs in its own git worktree, on its own branch, so agents never step on each other.
 - **Projects in a rail, in your order.** Drag projects to reorder them, gather them in **groups** that fold away, and see at a glance which ones have an agent waiting. Everything is also reachable from the right-click menu.
-- **A status you can read at a glance.** Working, needs answer, done, error, usage limit. Filter by status, sort by activity or date, pin, archive.
+- **A status you can read at a glance.** Working, needs answer, done, error, usage limit. Filter by status, sort by activity or date, pin, archive. Agents finished for a week are offered for archiving in one click.
 - **Answer from the app.** Permission requests and the agent's questions appear as cards: allow, always allow, deny, or pick an option. `⌘⏎` allows the first one.
-- **Several Claude accounts.** Log in to more than one, pin projects to accounts, and fail over between them.
+- **Several Claude accounts.** Log in to more than one, pin projects to accounts, and fail over between them. When a login expires, the agent it stopped offers to log in again.
 - **Presets and permissions on the fly.** Pick a model, effort and permission mode (Ask, Accept edits, Plan, Bypass) per agent, or save the combination as a preset. Change it in the middle of a turn.
 
 ### Review and ship
@@ -54,7 +54,7 @@ Guru (formerly Baton) is a desktop app for people who work with several [Claude 
 - **Readable conversations.** Markdown, live streaming, tool calls folded into one line per run with a spinner, tick or cross, a **Latest** button when you scroll up, cost per turn and per feature. Sessions survive restarts.
 - **A built-in editor.** The feature's worktree next to the conversation: file tree, tabs, syntax highlighting, `⌘S`. Create, rename and delete files and folders from the tree (deleted ones go to the system trash). Files follow what the agent writes, and you are asked before anything is overwritten.
 - **Git at a glance.** Branch, commits to push or pull, changed files. The **Changes** tab switches between "since the last commit" and "last turn".
-- **Pull requests.** **Create PR** next to Commit and Push: Claude drafts the title and description from the branch, you edit them, `gh` opens it. The **PR & CI** tab then shows the state, checks and review, and merges it (squash, merge commit or rebase) once it is ready.
+- **Pull requests.** **Create PR** next to Commit and Push: Claude drafts the title and description from the branch, you edit them and pick the target branch (the project's own by default), `gh` opens it. One an agent opened itself is picked up too. The **PR & CI** tab then shows the state, checks and review, and merges it (squash, merge commit or rebase) once it is ready.
 - **Continue in a new agent.** On a heavy conversation, Claude sums up the work and a new agent carries on from a branch cut from the old one.
 - **Terminals and launch commands.** Shells at the bottom of the window (`` ⌃` ``), plus one-click project commands (dev server, tests…) run in the worktree on screen.
 - **Automatic tests.** Give a project a test command and it runs when an agent finishes, with a recap of the output.
@@ -64,9 +64,9 @@ Guru (formerly Baton) is a desktop app for people who work with several [Claude 
 - **Notifications you choose.** Per event, with or without sound, and a count on the Dock icon on macOS.
 - **Context at a glance.** The gauge in the feature's header shows how full the agent's context window is; click it for what fills it (messages, tools, MCP servers, memory files, skills), as `/context` reports it.
 - **Usage overview.** Click the total in the status bar for the cost per day, project and agent. See [below](#going-easy-on-your-usage-limit) for how Guru spares your limit.
-- **Search and shortcuts.** `⌘N` new agent, `⌘J` next agent waiting, `⌘[` `⌘]` previous or next, `⌘1…9` project (in rail order), `⌘E` editor, `⌘F` search the conversation, `⌘⇧F` search the agents. `Ctrl` outside macOS; all listed in Settings.
+- **Search and shortcuts.** `⌘N` new agent, `⌘J` next agent waiting, `⌘[` `⌘]` previous or next, `⌘1…9` project (in rail order), `⌘E` editor, `⌘F` search the conversation, `⌘⇧F` search the agents, `⌘⇧⏎` ship the branch. `Ctrl` outside macOS; all listed in Settings.
 - **A message box that remembers.** Drafts per agent, `↑` / `↓` for earlier messages, per-project **Prompts**, and Claude Code slash commands (`/compact`, `/model`, `/context`…).
-- **A trash for deleted agents.** Uncommitted changes are kept 7 days and can be restored from Settings.
+- **A trash for deleted agents.** Uncommitted changes are kept 7 days and can be restored from Settings, with the agent's model, mode and Linear issue.
 - **English and French**, and a [handful of themes](#themes).
 
 ## Install

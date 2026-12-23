@@ -36,6 +36,11 @@ export function PullRequestStatusCard({ feature, version }: { feature: Feature; 
     }
   }, [feature.id, feature.prUrl, version, tick])
 
+  // Asking is enough for the app to pick up a pull request opened elsewhere.
+  useEffect(() => {
+    if (!feature.prUrl) void window.api.pullRequestStatus(feature.id).catch(() => {})
+  }, [feature.id, feature.prUrl])
+
   useEffect(() => {
     if (!feature.prUrl) return
     const timer = setInterval(() => setTick((n) => n + 1), POLL_MS)
