@@ -50,7 +50,8 @@ jobs:
 
   macos:
     needs: version
-    runs-on: macos-latest # Apple Silicon
+    # Pinned: in Dec 2026 macos-latest and macos-15 jobs sat queued, no runner came online.
+    runs-on: macos-26 # Apple Silicon
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
