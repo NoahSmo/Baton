@@ -34,6 +34,7 @@ describe('resolveShortcut', () => {
     expect(resolveShortcut(key({ key: 'f', ...meta }), true)).toBe('searchConversation')
     expect(resolveShortcut(key({ key: 'k', ...meta }), true)).toBe('palette')
     expect(resolveShortcut(key({ key: 'F', shiftKey: true, ...meta }), true)).toBe('searchSidebar')
+    expect(resolveShortcut(key({ key: 'Enter', code: 'Enter', shiftKey: true, ...meta }), true)).toBe('ship')
   })
 
   it('leaves alone anything with Alt, a bare key or an unknown combo', () => {
@@ -48,6 +49,7 @@ describe('shortcutLabel', () => {
     expect(shortcutLabel('newFeature', true)).toBe('⌘N')
     expect(shortcutLabel('searchSidebar', false)).toBe('Ctrl+Shift+F')
     expect(shortcutLabel('approve', false)).toBe('Ctrl+Enter')
+    expect(shortcutLabel('ship', false)).toBe('Ctrl+Shift+Enter')
     expect(shortcutLabel('project:3', true)).toBe('⌘1…9')
   })
 })

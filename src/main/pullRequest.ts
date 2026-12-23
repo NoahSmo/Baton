@@ -3,6 +3,7 @@ import { promisify } from 'node:util'
 import type { Cli, MergeMethod, PullRequestDraft, PullRequestStatus, PullRequestSupport } from '../shared/types'
 import { askClaude } from './ask'
 import { clip } from './commitMessage'
+import { remoteBranches } from './git'
 import { git, gitRaw } from './worktree'
 
 const exec = promisify(execFile)
@@ -69,8 +70,9 @@ export async function pullRequestSupport(root: string): Promise<PullRequestSuppo
   return { ok: true, cli }
 }
 
-/** Branch a pull request targets: the remote's default branch, a usual trunk otherwise. */
-export async function baseBranch(root: string): Promise<string> {
+/** Branch a pull request targets: `preferred` when origin has it, the remote's default branch, a usual trunk otherwise. */
+export async function baseBranch(root: string, preferred?: string | null): Promise<string> {
+  if (preferred && (await remoteBranches(root)).includes(preferred)) return preferred
   const head = await git(root, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').catch(() => '')
   if (head.startsWith('origin/')) return head.slice(7)
   for (const name of ['main', 'master', 'dev', 'develop']) {
@@ -79,9 +81,9 @@ export async function baseBranch(root: string): Promise<string> {
   return 'main'
 }
 
-/** Has Claude read the branch and word its pull request. */
-export async function draftPullRequest(root: string, abort: AbortController): Promise<PullRequestDraft> {
-  const base = await baseBranch(root)
+/** Has Claude read the branch and word its pull request into `preferred`, see {@link baseBranch}. */
+export async function draftPullRequest(root: string, abort: AbortController, preferred?: string | null): Promise<PullRequestDraft> {
+  const base = await baseBranch(root, preferred)
   const range = `origin/${base}..HEAD`
   const [commits, stat, diff] = await Promise.all([
     git(root, 'log', '--format=- %s', range).catch(() => ''),

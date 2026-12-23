@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeFeatures, matchesQuery, neighbour, nextWaiting } from '../src/shared/features'
+import { arrangeFeatures, matchesQuery, neighbour, nextWaiting, STALE_MS, staleFeatures } from '../src/shared/features'
 import type { Feature } from '../src/shared/types'
 
 let n = 0
@@ -43,6 +43,22 @@ describe('matchesQuery', () => {
     expect(matchesQuery(f, 'settings eng')).toBe(true)
     expect(matchesQuery(f, 'settings nope')).toBe(false)
     expect(matchesQuery(f, '   ')).toBe(true)
+  })
+})
+
+describe('staleFeatures', () => {
+  it('picks agents finished for a week, leaving pinned, archived and unfinished ones', () => {
+    const now = 10 * STALE_MS
+    const old = { status: 'done' as const, updatedAt: now - STALE_MS }
+    const stale = feature(old)
+    const others = [
+      feature({ ...old, updatedAt: old.updatedAt + 1 }),
+      feature({ ...old, pinned: true }),
+      feature({ ...old, archived: true }),
+      feature({ ...old, status: 'waiting' }),
+      feature({ ...old, status: 'error' })
+    ]
+    expect(staleFeatures([stale, ...others], now)).toEqual([stale])
   })
 })
 

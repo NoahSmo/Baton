@@ -142,9 +142,27 @@ export function parseMergeConflicts(out: string): string[] {
   return (end === -1 ? lines : lines.slice(0, end)).filter(Boolean)
 }
 
-/** Dry run of merging HEAD into the trunk of its remote, which touches neither the tree nor the index. */
-export async function mergePreview(root: string): Promise<MergePreview | null> {
-  const base = (await trunkRefs(root))[0]
+/** Whether origin was seen holding the branch, with or without an upstream set. */
+export function isPushed(root: string, branch: string): Promise<boolean> {
+  return git(root, 'show-ref', '--verify', '--quiet', `refs/remotes/origin/${branch}`).then(() => true, () => false)
+}
+
+/** Branches of origin a pull request can target, the latest worked on first; never the one checked out. */
+export async function remoteBranches(root: string): Promise<string[]> {
+  const [refs, current] = await Promise.all([
+    git(root, 'for-each-ref', '--sort=-committerdate', '--format=%(refname)', 'refs/remotes/origin').catch(() => ''),
+    git(root, 'branch', '--show-current').catch(() => '')
+  ])
+  return refs
+    .split('\n')
+    .map((ref) => ref.slice('refs/remotes/origin/'.length))
+    .filter((name) => name && name !== 'HEAD' && name !== current)
+}
+
+/** Dry run of merging HEAD into `preferred`, or the trunk of its remote, which touches neither the tree nor the index. */
+export async function mergePreview(root: string, preferred?: string | null): Promise<MergePreview | null> {
+  const wanted = preferred && (await remoteBranches(root)).includes(preferred) ? `refs/remotes/origin/${preferred}` : null
+  const base = wanted ?? (await trunkRefs(root))[0]
   if (!base) return null
   const name = base.replace(/^refs\/remotes\//, '')
   try {

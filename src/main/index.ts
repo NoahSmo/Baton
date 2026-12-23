@@ -64,9 +64,9 @@ import {
 import { readImageUrl, storedFilePath } from './attachments'
 import { shrinkAttachments } from './imageShrink'
 import { createEntry, fileMtime, FileWatchers, listDir, readTextFile, renameEntry, resolveInside, writeTextFile } from './files'
-import { commitFiles, gitDirOf, gitLog, headContent, mergePreview } from './git'
+import { commitFiles, gitDirOf, gitLog, headContent, mergePreview, remoteBranches } from './git'
 import { draftHandoff } from './handoff'
-import { draftPullRequest, pullRequestSupport } from './pullRequest'
+import { baseBranch, draftPullRequest, pullRequestSupport } from './pullRequest'
 import { LinearClient } from './linear'
 import { parseSentryTarget } from '../shared/sentry'
 import { SentryClient, type SentryAccess } from './sentry'
@@ -947,7 +947,7 @@ function registerIpc(): void {
   ipcMain.handle('git:turnChanges', (_e, id: string) => manager.turnChanges(id))
   ipcMain.handle('git:log', (_e, id: string, limit: number) => gitLog(manager.featureRoot(id), limit))
   ipcMain.handle('git:commitFiles', (_e, id: string, hash: string, from?: string) => commitFiles(manager.featureRoot(id), hash, from))
-  ipcMain.handle('git:mergePreview', (_e, id: string) => mergePreview(manager.featureRoot(id)))
+  ipcMain.handle('git:mergePreview', (_e, id: string) => mergePreview(manager.featureRoot(id), manager.pullBranchOf(id)))
   ipcMain.handle('git:commitAction', async (_e, id: string, hash: string, action: CommitAction, name?: string) => {
     await manager.commitAction(id, hash, action, name)
     send('git:changed', id)
@@ -990,8 +990,13 @@ function registerIpc(): void {
     return true
   })
   ipcMain.handle('pr:support', (_e, id: string) => pullRequestSupport(manager.featureRoot(id)))
-  ipcMain.handle('pr:draft', (_e, id: string) =>
-    cancellable(draftingPrs, id, (abort) => draftPullRequest(manager.featureRoot(id), abort))
+  ipcMain.handle('pr:bases', async (_e, id: string) => {
+    const root = manager.featureRoot(id)
+    const [branches, base] = await Promise.all([remoteBranches(root), baseBranch(root, manager.pullBranchOf(id))])
+    return { branches, base }
+  })
+  ipcMain.handle('pr:draft', (_e, id: string, base?: string) =>
+    cancellable(draftingPrs, id, (abort) => draftPullRequest(manager.featureRoot(id), abort, base ?? manager.pullBranchOf(id)))
   )
   ipcMain.on('pr:cancelDraft', (_e, id: string) => draftingPrs.get(id)?.abort())
   ipcMain.handle('pr:create', async (_e, id: string, draft: PullRequestDraft) => {

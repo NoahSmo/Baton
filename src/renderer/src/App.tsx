@@ -12,6 +12,7 @@ import { DialogFocus } from './DialogFocus'
 import { ContextMenuHost } from './ContextMenuHost'
 import { EditorPane, type EditorPanel } from './EditorPane'
 import { FeatureView } from './FeatureView'
+import { canShip } from './GitActions'
 import { LaunchDialog } from './LaunchDialog'
 import { QaDialog } from './QaDialog'
 import { LangContext } from './i18n'
@@ -385,6 +386,9 @@ export function App() {
           if (pending && ctx.feature) run(() => void window.api.respondPermission(ctx.feature!.id, pending.requestId, { behavior: 'allow' }))
           return
         }
+        case 'ship':
+          if (ctx.feature && !ctx.boardShown) run(() => window.dispatchEvent(new Event('baton:ship')))
+          return
         case 'searchSidebar':
           if (ctx.project && !ctx.boardShown) run(() => window.dispatchEvent(new Event('baton:search-sidebar')))
           return
@@ -421,6 +425,8 @@ export function App() {
     if (features.some((f) => f.status === 'waiting')) command('waiting', t.palette.waiting, shortcutLabel('nextWaiting', IS_MAC), goToNextWaiting)
     if (feature && !boardShown) command('editor', t.palette.editor, shortcutLabel('toggleEditor', IS_MAC), () => toggleEditor(feature.id))
     if (project && !boardShown) command('terminal', t.palette.terminal, '⌃`', () => setTerminalOpen((open) => !open))
+    if (feature && !boardShown && canShip(feature, git)) command('ship', t.palette.ship, shortcutLabel('ship', IS_MAC), () => window.dispatchEvent(new Event('baton:ship')))
+    if (feature?.prUrl && !boardShown) command('merge', t.palette.merge, null, () => window.dispatchEvent(new Event('baton:merge')))
     if (project) command('kanban', t.palette.kanban, null, () => setBoard('kanban'))
     if (project) command('linear', t.palette.linear, null, () => {
       setIssueSource('linear')

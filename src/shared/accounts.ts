@@ -27,3 +27,8 @@ export function normalizeAccounts(raw: unknown, active: unknown): ClaudeAccounts
 export function expandHome(path: string, home: string): string {
   return path === '~' || path.startsWith('~/') ? home + path.slice(1) : path
 }
+
+/** Claude refused the turn because the account is signed out, or its session ran out. */
+export function isLoginError(message: string): boolean {
+  return /failed to authenticate|authentication_error|please run \/login|oauth (session|token)\b.*\b(expired|revoked)/i.test(message)
+}

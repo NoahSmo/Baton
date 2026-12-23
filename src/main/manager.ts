@@ -49,17 +49,18 @@ import {
   type BackgroundTask,
   worksInPlace
 } from '../shared/types'
-import { DEFAULT_ACCOUNT, projectAccountKeys } from '../shared/accounts'
+import { DEFAULT_ACCOUNT, isLoginError, projectAccountKeys } from '../shared/accounts'
+import { parseAgentSettings } from '../shared/agentSettings'
 import { AgentSession, type AgentOutput } from './agent'
 import { removeAttachments, saveFiles, saveImages, withFiles } from './attachments'
 import { sessionEvents } from './cliImport'
 import { accountKeys, accountName, configDirOf, copySession, getActiveKey } from './claudeAccount'
 import { conversationText } from './handoff'
 import { abortMerge, checkConflicts, finishMerge, mergeUpstream, resolveConflicts } from './conflicts'
-import { changesSince, commitChanges, commitOp, gitStatus, hasLanded, lastGitActivity, listBranches, pull, push, snapshotTree, strayWorktrees, switchBranch } from './git'
+import { changesSince, commitChanges, commitOp, gitStatus, hasLanded, isPushed, lastGitActivity, listBranches, pull, push, snapshotTree, strayWorktrees, switchBranch } from './git'
 import type { LinearClient } from './linear'
 import type { ContextSnapshot } from '../shared/context'
-import { createPullRequest, mergePullRequest, pullRequestStatus } from './pullRequest'
+import { baseBranch, createPullRequest, mergePullRequest, pullRequestStatus } from './pullRequest'
 import type { Store } from './store'
 import { applyChanges, captureChanges, discardTrash, listTrash, readMeta, saveToTrash } from './trash'
 import { addWorktreeOnBranch, createWorktree, fetchRemotes, git, removeWorktree, repoState, type Worktree } from './worktree'
@@ -413,6 +414,11 @@ export class Manager {
     return this.mustGet(featureId).worktreePath
   }
 
+  /** Branch the project's agents start from, which their work goes back to; null for the repository's default. */
+  pullBranchOf(featureId: string): string | null {
+    return this.store.getProject(this.mustGet(featureId).projectId)?.pullBranch ?? null
+  }
+
   /** The branch is read back each time: the agent and the terminal switch it without telling. */
   async gitStatus(featureId: string): Promise<GitStatus> {
     const status = await gitStatus(this.featureRoot(featureId))
@@ -483,16 +489,17 @@ export class Manager {
     // The caller looked for conflicts; what is left of the upstream goes in cleanly.
     await mergeUpstream(root)
     await push(root)
+    void this.detectPullRequest(featureId)
   }
 
   async checkConflicts(featureId: string): Promise<ConflictCheck | null> {
-    return checkConflicts(this.featureRoot(featureId))
+    return checkConflicts(this.featureRoot(featureId), this.pullBranchOf(featureId))
   }
 
   async resolveConflicts(featureId: string, target: string, abort: AbortController): Promise<ConflictResolution> {
     // Resolving rewrites files under a running turn, like a pull.
     if (this.isBusy(featureId)) throw new Error(this.t().errors.agentBusyPull)
-    return resolveConflicts(this.featureRoot(featureId), target, abort)
+    return resolveConflicts(this.featureRoot(featureId), target, abort, this.pullBranchOf(featureId))
   }
 
   async finishMerge(featureId: string, edits: ConflictEdit[]): Promise<void> {
@@ -826,7 +833,16 @@ export class Manager {
     const worktree = await addWorktreeOnBranch(project.path, this.projectWorktrees(project), slugify(meta.title), meta.branch, meta.head)
     await applyChanges(join(this.trashRoot, id), worktree.path)
     await discardTrash(this.trashRoot, id)
-    return this.register(project, worktree, { projectId: project.id, title: meta.title, prompt: '', permissionMode: 'default', agentModel: DEFAULT_AGENT_MODEL })
+    const settings = parseAgentSettings(JSON.stringify(meta.settings ?? null))
+    return this.register(project, worktree, {
+      projectId: project.id,
+      title: meta.title,
+      prompt: '',
+      permissionMode: settings?.permissionMode ?? 'default',
+      agentModel: settings?.model ?? DEFAULT_AGENT_MODEL,
+      agentEffort: settings?.effort,
+      linear: meta.linear ?? undefined
+    })
   }
 
   /** Pushes the branch when it has nothing to compare with, then opens its pull request. */
@@ -843,7 +859,24 @@ export class Manager {
   async pullRequestStatus(featureId: string): Promise<PullRequestStatus | null> {
     const feature = this.mustGet(featureId)
     const { branch } = await gitStatus(feature.worktreePath)
-    return branch ? pullRequestStatus(feature.worktreePath, branch) : null
+    if (!branch) return null
+    const pr = await pullRequestStatus(feature.worktreePath, branch)
+    // Opened by the agent itself or on the web. One from the base branch is a release, not this agent's work.
+    if (pr?.state === 'open' && pr.url !== this.store.getFeature(featureId)?.prUrl && branch !== (await baseBranch(feature.worktreePath)) && branch !== this.pullBranchOf(featureId)) {
+      this.patch(featureId, { prUrl: pr.url })
+    }
+    return pr
+  }
+
+  /** Looks for a pull request the app did not open; asks the host only about a branch that was pushed. */
+  private async detectPullRequest(featureId: string): Promise<void> {
+    try {
+      const root = this.featureRoot(featureId)
+      const { branch } = await gitStatus(root)
+      if (branch && (await isPushed(root, branch))) await this.pullRequestStatus(featureId)
+    } catch {
+      // No repository any more, or the feature is gone.
+    }
   }
 
   async mergePullRequest(featureId: string, method: MergeMethod): Promise<void> {
@@ -937,6 +970,17 @@ export class Manager {
     return session
   }
 
+  /** Lets go of a process refused by an expired login: the next message starts one that reads the login afresh. */
+  private dropSession(featureId: string): void {
+    const session = this.sessions.get(featureId)
+    if (!session) return
+    this.retired.add(session)
+    this.sessions.delete(featureId)
+    session.close()
+    this.sink.backgroundTasks(featureId, [])
+    this.sink.stream(featureId, '')
+  }
+
   private onAgentOutput(featureId: string, out: AgentOutput): void {
     // Output can still arrive while a removed feature's process shuts down.
     const feature = this.store.getFeature(featureId)
@@ -965,6 +1009,7 @@ export class Manager {
             notice: { code: 'context_compacted', preTokens: out.preTokens ?? 0, postTokens: out.postTokens }
           })
         }
+        if (out.costUsd > 0) this.store.addCompactionCost(feature, out.costUsd)
         const now = this.store.getFeature(featureId)!
         this.patch(featureId, {
           costUsd: now.costUsd + out.costUsd,
@@ -996,6 +1041,8 @@ export class Manager {
       this.inflight.delete(featureId)
       // Kept at every turn's end, while the process is sure to be up, for when it no longer is.
       void this.contextUsage(featureId).catch(() => {})
+      void this.detectPullRequest(featureId)
+      if (event.isError && isLoginError(event.text)) this.dropSession(featureId)
     }
     const account = feature.accountId ?? DEFAULT_ACCOUNT
     let failoverTo: string | undefined

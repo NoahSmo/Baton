@@ -33,7 +33,7 @@ describe('with a worktree holding uncommitted work', () => {
     run(repo, 'add', '.')
     run(repo, 'commit', '-m', 'first')
     run(repo, 'worktree', 'add', '-b', 'feat/x', worktree)
-    feature = { id: 'feat-1', projectId: 'p', title: 'Dark mode', branch: 'feat/x', worktreePath: worktree } as Feature
+    feature = { id: 'feat-1', projectId: 'p', title: 'Dark mode', branch: 'feat/x', worktreePath: worktree, agentModel: 'opus', agentEffort: 'high', permissionMode: 'plan', linear: { issueId: 'i', identifier: 'ENG-1', url: '' } } as Feature
   })
 
   afterAll(() => rmSync(base, { recursive: true, force: true }))
@@ -87,10 +87,13 @@ describe('with a worktree holding uncommitted work', () => {
     const entry = await saveToTrash(trash, feature, 'Repo')
     expect(entry).toMatchObject({ id: 'feat-1', title: 'Dark mode', branch: 'feat/x', projectName: 'Repo', files: 3 })
     expect(entry).not.toHaveProperty('head')
+    expect(entry).not.toHaveProperty('settings')
     expect((await listTrash(trash)).map((e) => e.id)).toEqual(['feat-1'])
 
     run(repo, 'worktree', 'remove', '--force', worktree)
     const meta = (await readMeta(trash, 'feat-1'))!
+    expect(meta.settings).toEqual({ model: 'opus', effort: 'high', permissionMode: 'plan' })
+    expect(meta.linear?.identifier).toBe('ENG-1')
     const restored = await addWorktreeOnBranch(repo, join(base, 'again'), 'dark-mode', meta.branch, meta.head)
     expect(restored.branch).toBe('feat/x')
     await applyChanges(join(trash, 'feat-1'), restored.path)

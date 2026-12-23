@@ -440,6 +440,39 @@ describe('organising agents', () => {
     expect(manager.turnCosts()).toEqual(turns)
   })
 
+  it('counts compactions, and what a deleted agent cost', () => {
+    const { store, manager, add } = setup()
+    add('a', { title: 'Old one' })
+    manager.send('a', 'go')
+    agents.get('a')!.emit({ type: 'compacted', ok: true, preTokens: 9, postTokens: 1, costUsd: 0.5 })
+    agents.get('a')!.emit({ type: 'event', event: { kind: 'result', isError: false, interrupted: false, text: '', turnCostUsd: 0.25 } })
+    expect(store.listTurnCosts()).toEqual([
+      expect.objectContaining({ featureId: 'a', costUsd: 0.25 }),
+      expect.objectContaining({ featureId: 'a', costUsd: 0.5, compaction: true })
+    ])
+    store.deleteFeature('a')
+    const deleted = { title: 'Old one', projectId: 'p' }
+    expect(store.listTurnCosts()).toEqual([
+      expect.objectContaining({ costUsd: 0.5, compaction: true, deleted }),
+      expect.objectContaining({ costUsd: 0.25, deleted })
+    ])
+  })
+
+  it('starts a new process after an expired login, so it reads the new one', async () => {
+    const { store, manager, add } = setup()
+    add('a')
+    manager.send('a', 'go')
+    const refused = agents.get('a')!
+    const text = 'Failed to authenticate: OAuth session expired and could not be refreshed'
+    refused.emit({ type: 'event', event: { kind: 'result', isError: true, interrupted: false, text, turnCostUsd: 0 } })
+    expect(store.getFeature('a')!.status).toBe('error')
+    manager.send('a', 'go')
+    expect(agents.get('a')).not.toBe(refused)
+    // The old process shutting down late does not stop the new turn.
+    refused.emit({ type: 'closed' })
+    expect(store.getFeature('a')!.status).toBe('working')
+  })
+
   it('keeps the figures and the prompt of each counted turn', () => {
     const { store, add } = setup()
     add('a')

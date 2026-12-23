@@ -45,7 +45,8 @@ export function summarizeUsage(
   const perDay = new Map(keys.map((k) => [k, 0]))
   const perFeature = new Map<string, number>()
   const perProject = new Map<string, number>()
-  const featureById = new Map(features.map((f) => [f.id, f]))
+  const featureById = new Map(features.map((f) => [f.id, { title: f.title, projectId: f.projectId }]))
+  for (const { featureId, deleted } of turns) if (deleted) featureById.set(featureId, deleted)
   let total = 0
 
   for (const turn of turns) {

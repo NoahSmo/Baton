@@ -62,3 +62,27 @@ describe('kept context breakdown', () => {
     expect(store.getContextUsage('f')).toEqual({ usage, at: 42 })
   })
 })
+
+describe('costs of past compactions', () => {
+  it('recovers once what the turns of an older database do not explain', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'baton-store-')), 'old.db')
+    const store = new Store(file)
+    store.insertProject(project)
+    for (const [id, costUsd] of [['f', 3], ['g', 1]] as const) {
+      store.insertFeature({
+        id, projectId: 'p', title: id, linear: null, branch: id, worktreePath: '/w', status: 'idle', permissionMode: 'default',
+        agentModel: 'sonnet', agentEffort: null, sessionId: null, model: null, costUsd, contextTokens: 0, limitResetsAt: null,
+        pinned: false, archived: false, queuePosition: null, prUrl: null, turnBase: null, createdAt: 0, updatedAt: 0
+      })
+      store.appendEvent(id, { kind: 'result', isError: false, interrupted: false, text: '', turnCostUsd: 1 })
+      store.appendEvent(id, { kind: 'notice', notice: { code: 'context_compacted', preTokens: 2 } })
+    }
+    store.appendEvent('f', { kind: 'notice', notice: { code: 'context_compacted', preTokens: 2 } })
+    const raw = new DatabaseSync(file)
+    raw.exec('DROP TABLE kept_costs')
+    raw.close()
+    const recovered = () => new Store(file).listTurnCosts().filter((c) => c.compaction).map((c) => [c.featureId, c.costUsd])
+    expect(recovered()).toEqual([['f', 1], ['f', 1]])
+    expect(recovered()).toHaveLength(2)
+  })
+})

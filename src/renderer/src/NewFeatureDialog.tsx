@@ -1,8 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { allTeams, issuePrompt, projectNames } from '../../shared/linear'
 import {
-  DEFAULT_AGENT_EFFORT,
-  DEFAULT_AGENT_MODEL,
   PERMISSION_MODES,
   type AgentEffort,
   type AgentModel,
@@ -15,6 +13,7 @@ import {
 import { AttachButton, DraftAttachments } from './Attachments'
 import { useT } from './i18n'
 import { IssueStateFilter, matchesIssueFilter } from './IssueStateFilter'
+import { loadLastSettings, saveLastSettings } from './lastSettings'
 import { issuesOfProjects } from './linearIssues'
 import { ModelPicker } from './ModelPicker'
 import { EffortPicker } from './EffortPicker'
@@ -47,9 +46,10 @@ export function NewFeatureDialog({
   const [title, setTitle] = useState(initialIssue ? `${initialIssue.identifier} ${initialIssue.title}` : '')
   const [prompt, setPrompt] = useState(initialIssue ? issuePrompt(initialIssue) : '')
   const attachments = useAttachments()
-  const [mode, setMode] = useState<PermissionMode>('default')
-  const [model, setModel] = useState<AgentModel>(DEFAULT_AGENT_MODEL)
-  const [effort, setEffort] = useState<AgentEffort | null>(DEFAULT_AGENT_EFFORT)
+  const [last] = useState(() => loadLastSettings(initialProject.id))
+  const [mode, setMode] = useState<PermissionMode>(last.permissionMode)
+  const [model, setModel] = useState<AgentModel>(last.model)
+  const [effort, setEffort] = useState<AgentEffort | null>(last.effort)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [issues, setIssues] = useState<LinearIssue[] | null>(null)
@@ -133,6 +133,18 @@ export function NewFeatureDialog({
 
   const shownIssues = (issues ?? []).filter((i) => matchesIssueFilter(i, stateFilter, issueFilter))
 
+  /** Another repository brings its own last settings, unless the ones shown were changed by hand. */
+  function changeProject(next: Project) {
+    const from = loadLastSettings(project.id)
+    if (mode === from.permissionMode && model === from.model && effort === from.effort) {
+      const to = loadLastSettings(next.id)
+      setMode(to.permissionMode)
+      setModel(to.model)
+      setEffort(to.effort)
+    }
+    setProject(next)
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!title.trim() || busy) return
@@ -149,7 +161,9 @@ export function NewFeatureDialog({
         agentEffort: effort,
         ...(issue ? { linearIssue: issue } : {})
       }
-      onCreated(await window.api.createFeature(input))
+      const created = await window.api.createFeature(input)
+      saveLastSettings(project.id, { model, effort, permissionMode: mode })
+      onCreated(created)
     } catch (err) {
       setError(cleanError(err))
       setBusy(false)
@@ -170,7 +184,7 @@ export function NewFeatureDialog({
             <select
               id="nf-repo"
               value={project.id}
-              onChange={(e) => setProject(repositories.find((p) => p.id === e.target.value) ?? project)}
+              onChange={(e) => changeProject(repositories.find((p) => p.id === e.target.value) ?? project)}
             >
               {repositories.map((p) => (
                 <option key={p.id} value={p.id}>

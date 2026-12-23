@@ -1,3 +1,4 @@
+import { isLoginError } from '../../shared/accounts'
 import type { Dict, Lang } from '../../shared/i18n'
 import { formatReset } from '../../shared/time'
 import type { FileRef, ImageRef, Notice, Question, StoredEvent, TurnStats } from '../../shared/types'
@@ -26,6 +27,22 @@ export type Item =
     }
   | { type: 'turn_end'; seq: number; costUsd: number; interrupted: boolean; error?: string; stats?: TurnStats }
   | { type: 'note'; seq: number; text: string; tone: 'info' | 'warn' | 'error'; /** Offers to carry on a turn the budget stopped. */ resume?: boolean }
+
+/**
+ * What can be offered once the agent stopped: carrying on, and sending the last message
+ * again when its turn failed, signing in when that is why it failed. Null when nothing ran, or when a paused turn already offers it.
+ */
+export function followUp(items: Item[]): { retry: string | null; login: boolean } | null {
+  const asked = items.findLastIndex((i) => i.type === 'user')
+  const message = items[asked]
+  const answer = items.slice(asked + 1)
+  if (message?.type !== 'user' || !answer.length || answer.some((i) => i.type === 'note' && i.resume)) return null
+  const last = answer.findLast((i) => (i.type === 'turn_end' && i.error) || (i.type === 'note' && i.tone === 'error'))
+  const reason = last?.type === 'turn_end' ? last.error : last?.type === 'note' ? last.text : undefined
+  // Attachments are not sent again: without them the message would not mean the same.
+  const whole = message.text && !message.images.length && !message.files.length
+  return { retry: last && whole ? message.text : null, login: Boolean(reason && isLoginError(reason)) }
+}
 
 export interface Todo {
   content: string

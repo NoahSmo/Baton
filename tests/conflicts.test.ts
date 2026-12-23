@@ -58,6 +58,12 @@ describe('with a remote that moved on', () => {
     expect(await gitStatus(clone)).toMatchObject({ changes: [] })
   })
 
+  it('checks the branch the project works from rather than the default one', async () => {
+    run(clone, 'push', 'origin', 'origin/main~1:refs/heads/dev')
+    expect(await checkConflicts(clone, 'dev')).toBeNull()
+    expect(await checkConflicts(clone, 'gone')).toMatchObject({ target: 'origin/main' })
+  })
+
   it('commits an open merge with the edits of the user, and refuses markers', async () => {
     try {
       run(clone, 'merge', '--no-commit', '--no-ff', 'origin/main')
