@@ -1,0 +1,13 @@
+name: Runner probe
+on:
+  push:
+    branches: [feat/issues-apple-runner]
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: sw_vers && uname -m
