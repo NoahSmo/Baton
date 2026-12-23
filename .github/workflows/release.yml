@@ -50,8 +50,7 @@ jobs:
 
   macos:
     needs: version
-    # Pinned, not macos-latest: when the latest label moves to a new image, hosted
-    # runners for it can sit in the queue for hours (macos-15 did in Dec 2026).
+    # Pinned: in Dec 2026 macos-latest and macos-15 jobs sat queued, no runner came online.
     runs-on: macos-26 # Apple Silicon
     steps:
       - uses: actions/checkout@v4
