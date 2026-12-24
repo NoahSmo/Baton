@@ -3,6 +3,7 @@ import { formatReset } from '../../shared/time'
 import type { AppStats, Feature, GitStatus, LinearStatus, SentryStatus, UpdateInfo, UsageWarning, UsageWindow } from '../../shared/types'
 import { formatUsd } from '../../shared/format'
 import { limitWindow } from '../../shared/i18n'
+import { isCurrent } from '../../shared/usageWindows'
 import { downloadPercent } from '../../shared/version'
 import { BranchPicker } from './BranchPicker'
 import { useLang, useT } from './i18n'
@@ -38,7 +39,7 @@ const METERS = [
 function loadWindows(): UsageWindow[] {
   try {
     const stored = JSON.parse(localStorage.getItem(WINDOWS_KEY) ?? '[]') as UsageWindow[]
-    return stored.filter((w) => !w.resetsAt || w.resetsAt * 1000 > Date.now())
+    return stored.filter((w) => isCurrent(w))
   } catch {
     return []
   }
@@ -49,7 +50,7 @@ export function StatusBar({ features, current, linear, onOpenLinear, sentry, onO
   const lang = useLang()
   const count = (...statuses: Feature['status'][]) => features.filter((f) => statuses.includes(f.status)).length
   const cost = features.reduce((sum, f) => sum + f.costUsd, 0)
-  const [warning, setWarning] = useState<UsageWarning | null>(null)
+  const [lastWarning, setWarning] = useState<UsageWarning | null>(null)
   const [stats, setStats] = useState<AppStats | null>(null)
 
   useEffect(() => {
@@ -64,29 +65,24 @@ export function StatusBar({ features, current, linear, onOpenLinear, sentry, onO
     return window.api.onUsageWarning(setWarning)
   }, [])
 
-  const [windows, setWindows] = useState<UsageWindow[]>(loadWindows)
+  const [lastWindows, setWindows] = useState<UsageWindow[]>(loadWindows)
 
   useEffect(() => {
     void window.api.getUsageWindows().then((fresh) => setWindows((known) => (fresh.length ? fresh : known)))
     return window.api.onUsageWindows(setWindows)
   }, [])
 
-  useEffect(() => localStorage.setItem(WINDOWS_KEY, JSON.stringify(windows)), [windows])
+  useEffect(() => localStorage.setItem(WINDOWS_KEY, JSON.stringify(lastWindows)), [lastWindows])
 
-  // A window that has reset is full again: its last reading no longer holds.
+  // Readings go once their window has reset. The clock is read on a tick rather than one timer set for
+  // the reset: timers stand still while the computer sleeps, and would leave them up for hours after.
+  const [now, setNow] = useState(Date.now)
   useEffect(() => {
-    const next = Math.min(...windows.map((w) => (w.resetsAt ? w.resetsAt * 1000 : Infinity)))
-    if (!Number.isFinite(next)) return
-    const timer = setTimeout(() => setWindows((all) => all.filter((w) => !w.resetsAt || w.resetsAt * 1000 > Date.now())), Math.max(0, next - Date.now()) + 1000)
-    return () => clearTimeout(timer)
-  }, [windows])
-
-  // The warning goes once its window has reset.
-  useEffect(() => {
-    if (!warning?.resetsAt) return
-    const timer = setTimeout(() => setWarning(null), Math.max(0, warning.resetsAt * 1000 - Date.now()))
-    return () => clearTimeout(timer)
-  }, [warning])
+    const timer = setInterval(() => setNow(Date.now()), 5000)
+    return () => clearInterval(timer)
+  }, [])
+  const windows = lastWindows.filter((w) => isCurrent(w, now))
+  const warning = lastWarning && isCurrent(lastWarning, now) ? lastWarning : null
 
   const resetTime = formatReset(warning?.resetsAt, lang)
 
