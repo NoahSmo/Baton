@@ -50,8 +50,8 @@ jobs:
 
   macos:
     needs: version
-    # Pinned: in Dec 2026 macos-latest and macos-15 jobs sat queued, no runner came online.
-    runs-on: macos-26 # Apple Silicon
+    # Built on Linux: GitHub is short of macOS arm64 runners and cancels jobs that wait 15 minutes.
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,22 +61,28 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: |
-            ~/Library/Caches/electron
-            ~/Library/Caches/electron-builder
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: electron-${{ runner.os }}-${{ runner.arch }}-
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-mac-on-linux-${{ hashFiles('package-lock.json') }}
+          restore-keys: electron-mac-on-linux-
+      - name: Install rcodesign
+        run: |
+          name=apple-codesign-0.29.0-aarch64-unknown-linux-musl
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/rcodesign.tar.gz" \
+            "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$name.tar.gz"
+          echo "4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f  $RUNNER_TEMP/rcodesign.tar.gz" | sha256sum -c
+          sudo tar -xzf "$RUNNER_TEMP/rcodesign.tar.gz" -C /usr/local/bin --strip-components=1 "$name/rcodesign"
       - run: npm version "${{ needs.version.outputs.version }}" --no-git-tag-version --allow-same-version
-      - run: npm ci
-      - run: npm run dist
+      - run: scripts/dist-mac-on-linux.sh
       # Installs from before the rename look for Baton-<version>.zip holding Baton.app.
       - name: Package a copy for installs named Baton
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           tmp=$(mktemp -d)
-          ditto -x -k "dist/Guru-$VERSION.zip" "$tmp"
+          unzip -q "dist/Guru-$VERSION.zip" -d "$tmp"
           mv "$tmp/Guru.app" "$tmp/Baton.app"
-          ditto -c -k --sequesterRsrc --keepParent "$tmp/Baton.app" "dist/Baton-$VERSION.zip"
+          (cd "$tmp" && zip -qry "$GITHUB_WORKSPACE/dist/Baton-$VERSION.zip" Baton.app)
       - uses: actions/upload-artifact@v4
         with:
           name: macos
