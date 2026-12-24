@@ -222,6 +222,22 @@ describe('agent slots', () => {
     }
   })
 
+  it('frees a limited agent soon after waking from a sleep that spanned the reset', () => {
+    vi.useFakeTimers()
+    try {
+      const { store, manager, add } = setup(0)
+      add('a')
+      manager.send('a', 'go')
+      reject('a', Math.floor(Date.now() / 1000) + 5 * 3600)
+      // Asleep: the clock moves on, timers do not.
+      vi.setSystemTime(Date.now() + 24 * 3600_000)
+      vi.advanceTimersByTime(30_000)
+      expect(store.getFeature('a')).toMatchObject({ status: 'idle', limitResetsAt: null })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('does not stay limited across a restart once the reset has passed', () => {
     const { store, manager, add } = setup(0)
     add('a', { status: 'limited', limitResetsAt: Math.floor(Date.now() / 1000) - 60 })
