@@ -79,6 +79,9 @@ const COMPACT_MIN_TOKENS = 60_000
 /** How long to hold back when the limit refuses a request without saying when it resets. */
 const UNKNOWN_RESET_MS = 5 * 60 * 1000
 
+/** Timers stand still while the computer sleeps: the clock is checked at least this often. */
+const LIMIT_CHECK_MS = 30_000
+
 /** A message held back until an agent slot frees up. */
 interface PendingMessage {
   text: string
@@ -1159,8 +1162,16 @@ export class Manager {
       return
     }
     if (current) clearTimeout(current.timer)
-    const timer = setTimeout(() => this.liftLimit(account), at - Date.now() + 5000)
-    this.limits.set(account, { until: at, type, timer })
+    this.limits.set(account, { until: at, type, timer: this.limitTimer(account, at + 5000) })
+  }
+
+  /** Lifts the account's limit once the clock passes `at`. */
+  private limitTimer(account: string, at: number): ReturnType<typeof setTimeout> {
+    return setTimeout(() => {
+      const limit = this.limits.get(account)
+      if (Date.now() >= at) this.liftLimit(account)
+      else if (limit) limit.timer = this.limitTimer(account, at)
+    }, Math.min(Math.max(0, at - Date.now()), LIMIT_CHECK_MS))
   }
 
   /** Puts an agent on another account: its conversation is copied over so the new login can resume it. */

@@ -72,6 +72,7 @@ import { draftHandoff } from './handoff'
 import { baseBranch, draftPullRequest, pullRequestSupport } from './pullRequest'
 import { LinearClient } from './linear'
 import { parseSentryTarget } from '../shared/sentry'
+import { isCurrent, mergeWindows } from '../shared/usageWindows'
 import { SentryClient, type SentryAccess } from './sentry'
 import { initCrashReporting, normalizeCrashReporting } from './crashReporting'
 import { Manager } from './manager'
@@ -243,16 +244,14 @@ async function continueLimited(stopped: Feature[]): Promise<void> {
 }
 
 let usageWarning: UsageWarning | null = null
-let usageWindows: UsageWindow[] = []
 
-/** What the account reports itself, and what agents reported; the agents' readings are the fresher. */
+/** What the account reports itself, and what agents reported. */
 let polledWindows: UsageWindow[] = []
 let reportedWindows: UsageWindow[] = []
 
 function setUsageWindows(windows: UsageWindow[]): void {
   reportedWindows = windows
-  usageWindows = [...polledWindows.filter((p) => !windows.some((w) => w.limitType === p.limitType)), ...windows]
-  send('usage:windows', usageWindows)
+  send('usage:windows', mergeWindows(polledWindows, reportedWindows))
 }
 
 const USAGE_POLL_MS = 2 * 60_000
@@ -857,10 +856,8 @@ function registerIpc(): void {
   ipcMain.handle('feature:setPinned', (_e, id: string, pinned: boolean) => manager.setPinned(id, Boolean(pinned)))
   ipcMain.handle('feature:setArchived', (_e, id: string, archived: boolean) => manager.setArchived(id, Boolean(archived)))
   ipcMain.handle('feature:promote', (_e, id: string) => manager.promoteQueued(id))
-  ipcMain.handle('usage:windows', () => usageWindows.filter((w) => !w.resetsAt || w.resetsAt * 1000 > Date.now()))
-  ipcMain.handle('usage:warning', () =>
-    usageWarning?.resetsAt && usageWarning.resetsAt * 1000 < Date.now() ? null : usageWarning
-  )
+  ipcMain.handle('usage:windows', () => mergeWindows(polledWindows, reportedWindows))
+  ipcMain.handle('usage:warning', () => (usageWarning && isCurrent(usageWarning) ? usageWarning : null))
 
   ipcMain.handle('sentry:status', async (): Promise<SentryStatus> => {
     const access = sentryAccess()
