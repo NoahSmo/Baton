@@ -34,6 +34,7 @@ describe('resolveShortcut', () => {
     expect(resolveShortcut(key({ key: 'f', ...meta }), true)).toBe('searchConversation')
     expect(resolveShortcut(key({ key: 'k', ...meta }), true)).toBe('palette')
     expect(resolveShortcut(key({ key: 'F', shiftKey: true, ...meta }), true)).toBe('searchSidebar')
+    expect(resolveShortcut(key({ key: 'K', shiftKey: true, ...meta }), true)).toBe('searchMessages')
     expect(resolveShortcut(key({ key: 'Enter', code: 'Enter', shiftKey: true, ...meta }), true)).toBe('ship')
   })
 

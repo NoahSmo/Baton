@@ -172,13 +172,15 @@ describe('agent slots', () => {
     agents.get(id)!.emit({ type: 'event', event: { kind: 'rate_limit', status: 'rejected', resetsAt, limitType: 'five_hour' } })
 
   it('hands the agents the limit stopped to the sink once it lifts', () => {
-    const { manager, add, lifted } = setup(0)
+    const { store, manager, add, lifted } = setup(0)
     add('a')
     add('b')
     manager.send('a', 'go')
     reject('a')
     agents.get('a')!.emit({ type: 'event', event: { kind: 'rate_limit', status: 'allowed', limitType: 'five_hour' } })
     expect(lifted).toEqual([['a']])
+    // Acted upon, but not kept: Claude sends one at every request.
+    expect(store.listEvents('a').map((e) => e.event).filter((e) => e.kind === 'rate_limit')).toMatchObject([{ status: 'rejected' }])
   })
 
   it('queues a new message instead of sending it into the limit', () => {

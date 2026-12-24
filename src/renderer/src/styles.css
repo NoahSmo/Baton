@@ -7891,6 +7891,86 @@ button.kanban-card {
   color: var(--muted);
 }
 
+.feature-row-pr {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.feature-row-pr.failed {
+  color: var(--red);
+}
+
+.feature-row-pr.pending {
+  color: var(--amber);
+}
+
+.feature-row-pr.passed {
+  color: var(--green);
+}
+
+/* A file of the worktree named in the conversation. */
+.file-link {
+  cursor: pointer;
+}
+
+.file-link:hover,
+.file-link:focus-visible,
+.file-link:hover code {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.msg .file-link,
+.msg .file-link code {
+  color: var(--accent);
+}
+
+.template-scope {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.message-search {
+  width: 680px;
+}
+
+.message-hit {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.message-hit-head {
+  display: flex;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.message-hit-head .palette-hint {
+  font-weight: 400;
+}
+
+.message-hit-text {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.message-hit-from {
+  font-weight: 600;
+}
+
+.message-hit mark {
+  background: color-mix(in srgb, var(--amber) 35%, transparent);
+  color: var(--text);
+  border-radius: 2px;
+}
+
+.palette-item.active .message-hit-text {
+  color: var(--text);
+}
+
 .pr-facts {
   display: flex;
   flex-direction: column;

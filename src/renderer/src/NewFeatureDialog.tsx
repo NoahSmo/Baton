@@ -8,7 +8,8 @@ import {
   type LinearIssue,
   type LinearProject,
   type PermissionMode,
-  type Project
+  type Project,
+  type PromptTemplate
 } from '../../shared/types'
 import { AttachButton, DraftAttachments } from './Attachments'
 import { useT } from './i18n'
@@ -29,6 +30,8 @@ interface Props {
   linearConnected: boolean
   /** Issue to start from, when the dialog is opened from the Linear tab. */
   initialIssue?: LinearIssue
+  /** Prompts offered in every project. */
+  sharedTemplates: PromptTemplate[]
   onClose(): void
   onCreated(feature: Feature): void
 }
@@ -38,6 +41,7 @@ export function NewFeatureDialog({
   repositories = [],
   linearConnected,
   initialIssue,
+  sharedTemplates,
   onClose,
   onCreated
 }: Props) {
@@ -283,7 +287,7 @@ export function NewFeatureDialog({
 
         <label htmlFor="nf-prompt">{t.newFeature.promptLabel}</label>
         <TemplateChips
-          templates={project.templates}
+          templates={[...project.templates, ...sharedTemplates]}
           onPick={(text) => setPrompt((current) => (current.trim() ? `${current.trimEnd()}\n${text}` : text))}
         />
         <textarea

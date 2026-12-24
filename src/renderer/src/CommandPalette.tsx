@@ -14,21 +14,26 @@ export interface PaletteEntry extends PaletteItem {
 
 interface Props {
   entries: PaletteEntry[]
+  /** Looks for what was typed in the messages instead. */
+  onSearchMessages(query: string): void
   onClose(): void
 }
 
 /** ⌘K: one box to reach any agent or project, or to run a command, without the mouse. */
-export function CommandPalette({ entries, onClose }: Props) {
+export function CommandPalette({ entries, onSearchMessages, onClose }: Props) {
   const t = useT()
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   const list = useRef<HTMLDivElement>(null)
   // Grouped in the order each group's best hit is ranked, so ↑ ↓ walk the list as it reads.
   const { shown, groups } = useMemo(() => {
+    const text = query.trim()
     const ranked = filterPalette(entries, query)
+    // Last, for when what is typed is not the name of anything.
+    if (text) ranked.push({ id: 'cmd:messages-for', group: 'commands', label: t.palette.messagesFor(text), run: () => onSearchMessages(text) })
     const order = [...new Set(ranked.map((e) => e.group))]
     return { shown: order.flatMap((g) => ranked.filter((e) => e.group === g)), groups: order }
-  }, [entries, query])
+  }, [entries, query, t])
   const current = Math.min(at, shown.length - 1)
 
   useEffect(() => {

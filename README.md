@@ -54,18 +54,19 @@ Guru (formerly Baton) is a desktop app for people who work with several [Claude 
 - **Readable conversations.** Markdown, live streaming, tool calls folded into one line per run with a spinner, tick or cross, a **Latest** button when you scroll up, cost per turn and per feature. Sessions survive restarts.
 - **A built-in editor.** The feature's worktree next to the conversation: file tree, tabs, syntax highlighting, `⌘S`. Create, rename and delete files and folders from the tree (deleted ones go to the system trash). Files follow what the agent writes, and you are asked before anything is overwritten.
 - **Git at a glance.** Branch, commits to push or pull, changed files. The **Changes** tab switches between "since the last commit" and "last turn".
-- **Pull requests.** **Create PR** next to Commit and Push: Claude drafts the title and description from the branch, you edit them and pick the target branch (the project's own by default), `gh` opens it. One an agent opened itself is picked up too. The **PR & CI** tab then shows the state, checks and review, and merges it (squash, merge commit or rebase) once it is ready.
+- **Pull requests.** **Create PR** next to Commit and Push: Claude drafts the title and description from the branch, you edit them and pick the target branch (the project's own by default), `gh` opens it. One an agent opened itself is picked up too. The **PR & CI** tab then shows the state, checks and review, and merges it (squash, merge commit or rebase) once it is ready. **Fix the CI** hands the logs of the failing checks to the agent. Open pull requests are followed in the background: number and checks next to each agent, and a notification when the CI fails or the merge is possible.
 - **Continue in a new agent.** On a heavy conversation, Claude sums up the work and a new agent carries on from a branch cut from the old one.
 - **Terminals and launch commands.** Shells at the bottom of the window (`` ⌃` ``), plus one-click project commands (dev server, tests…) run in the worktree on screen.
 - **Automatic tests.** Give a project a test command and it runs when an agent finishes, with a recap of the output.
 
 ### Stay in control
 
-- **Notifications you choose.** Per event, with or without sound, and a count on the Dock icon on macOS.
+- **Notifications you choose.** Per event (an agent waiting, done or failed, a failing CI, a pull request ready to merge…), with or without sound, and a count on the Dock icon on macOS.
 - **Context at a glance.** The gauge in the feature's header shows how full the agent's context window is; click it for what fills it (messages, tools, MCP servers, memory files, skills), as `/context` reports it.
 - **Usage overview.** Click the total in the status bar for the cost per day, project and agent. See [below](#going-easy-on-your-usage-limit) for how Guru spares your limit.
-- **Search and shortcuts.** `⌘N` new agent, `⌘J` next agent waiting, `⌘[` `⌘]` previous or next, `⌘1…9` project (in rail order), `⌘E` editor, `⌘F` search the conversation, `⌘⇧F` search the agents, `⌘⇧⏎` ship the branch. `Ctrl` outside macOS; all listed in Settings.
-- **A message box that remembers.** Drafts per agent, `↑` / `↓` for earlier messages, per-project **Prompts**, and Claude Code slash commands (`/compact`, `/model`, `/context`…).
+- **Search and shortcuts.** `⌘N` new agent, `⌘J` next agent waiting, `⌘[` `⌘]` previous or next, `⌘1…9` project (in rail order), `⌘E` editor, `⌘F` search the conversation, `⌘⇧K` search every conversation, `⌘⇧F` search the agents, `⌘⇧⏎` ship the branch. `Ctrl` outside macOS; all listed in Settings. `⌘K` goes to anything, and renames, archives or stops the agent on screen.
+- **File names that open.** A file an agent mentions opens in the editor with a click, at the line it gives.
+- **A message box that remembers.** Drafts per agent, `↑` / `↓` for earlier messages, **Prompts** for one project or for all of them, and Claude Code slash commands (`/compact`, `/model`, `/context`…).
 - **A trash for deleted agents.** Uncommitted changes are kept 7 days and can be restored from Settings, with the agent's model, mode and Linear issue.
 - **English and French**, and a [handful of themes](#themes).
 
@@ -161,7 +162,7 @@ Every request an agent makes sends its whole conversation again. A conversation 
 - Untracked `.env*` files at the repository root are copied into the new worktree.
 - Agents run through the Claude Agent SDK with your Claude Code settings, `CLAUDE.md` files, plugins, hooks and MCP servers. Everything they load is sent with every request, so a lean `~/.claude` makes every agent cheaper.
 - Deleting a feature removes its worktree, uncommitted changes included (kept in the trash), and keeps the branch. The app asks first.
-- **A merged feature removes itself** when its branch is on a remote default branch (`main`, `master`, `dev`, `develop`), its worktree is clean and it has been quiet for an hour. Checked at startup and every 15 minutes.
+- **A merged feature can remove itself.** With **Delete agents once merged** on in Settings (off by default), an agent goes when its branch is on a remote default branch (`main`, `master`, `dev`, `develop`), its worktree is clean and it has been quiet for an hour. Checked at startup and every 15 minutes.
 - Removing a project only forgets it: nothing on disk is touched.
 
 ## Linear (optional)
@@ -204,7 +205,7 @@ Everything stays on your machine, in `~/.baton/` (override with `BATON_DATA_DIR`
 |---|---|
 | `state.db` | projects, features and conversation history (SQLite) |
 | `worktrees/` | one git worktree per feature |
-| `settings.json` | language, theme, app icon, agents allowed at once, notifications |
+| `settings.json` | language, theme, app icon, agents allowed at once, notifications, prompts shared by all projects |
 | `trash/` | uncommitted changes of deleted agents, for 7 days |
 | `linear.key` | your Linear API key, encrypted with the system keychain |
 | `sentry.key` | your Sentry auth token, encrypted with the system keychain |

@@ -86,3 +86,53 @@ describe('costs of past compactions', () => {
     expect(recovered()).toHaveLength(2)
   })
 })
+
+const agent = (id: string) =>
+  ({ id, projectId: 'p', title: id, linear: null, branch: id, worktreePath: '/w', status: 'idle', permissionMode: 'default', agentModel: 'sonnet', agentEffort: null, accountId: null, sessionId: null, model: null, costUsd: 0, contextTokens: 0, limitResetsAt: null, pinned: false, archived: false, createdAt: 0, updatedAt: 0 }) as never
+
+describe('search across conversations', () => {
+  const store = new Store(':memory:')
+  store.insertProject(project)
+  for (const id of ['a', 'b']) store.insertFeature(agent(id))
+  for (let i = 0; i < 8; i++) store.appendEvent('a', { kind: 'user', text: `Réglage ${i}` })
+  store.appendEvent('b', { kind: 'assistant_text', text: 'Les réglages sont prêts' })
+  store.appendEvent('b', { kind: 'notice', notice: { code: 'queued', maxRunning: 1 } })
+
+  it('finds messages whatever the accents, newest first, a few per agent', () => {
+    const hits = store.searchMessages('REGLAGE')
+    expect(hits.map((h) => h.featureId)).toEqual(['b', 'a', 'a', 'a', 'a', 'a'])
+    expect(hits[0]).toMatchObject({ from: 'assistant', before: 'Les ', match: 'réglage', after: 's sont prêts' })
+    expect(hits[1].after).toBe(' 7')
+  })
+
+  it('finds nothing for an empty text, nor in what is no message', () => {
+    expect(store.searchMessages(' ')).toEqual([])
+    expect(store.searchMessages('queued')).toEqual([])
+  })
+})
+
+describe('tidying the database', () => {
+  it('drops the usage reports once, and shrinks a file left mostly empty', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'baton-tidy-')), 'state.db')
+    const first = new Store(path)
+    first.insertProject(project)
+    for (const id of ['keep', 'gone']) first.insertFeature(agent(id))
+    first.appendEvent('keep', { kind: 'rate_limit', status: 'allowed' })
+    first.appendEvent('keep', { kind: 'rate_limit', status: 'rejected' })
+    first.appendEvent('keep', { kind: 'user', text: 'hello' })
+    for (let i = 0; i < 40; i++) first.appendEvent('gone', { kind: 'user', text: 'x'.repeat(100_000) })
+    first.deleteFeature('gone')
+
+    const raw = new DatabaseSync(path)
+    raw.exec('PRAGMA user_version = 0')
+    const pages = () => (raw.prepare('PRAGMA page_count').get() as { page_count: number }).page_count
+    const before = pages()
+    const second = new Store(path)
+    expect(second.listEvents('keep').map((e) => e.event)).toEqual([
+      { kind: 'rate_limit', status: 'rejected' },
+      { kind: 'user', text: 'hello' }
+    ])
+    expect(pages()).toBeLessThan(before / 4)
+    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 })
+  })
+})

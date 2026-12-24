@@ -9,6 +9,7 @@ export type ShortcutAction =
   | 'nextWaiting'
   | 'searchSidebar'
   | 'searchConversation'
+  | 'searchMessages'
   | 'palette'
   | `project:${number}`
 
@@ -34,6 +35,7 @@ export const SHORTCUT_LIST: ShortcutAction[] = [
   'ship',
   'searchSidebar',
   'searchConversation',
+  'searchMessages',
   'palette'
 ]
 
@@ -44,6 +46,7 @@ export function resolveShortcut(e: KeyLike, mac: boolean): ShortcutAction | null
   const key = e.key.toLowerCase()
   if (e.shiftKey) {
     if (key === 'f') return 'searchSidebar'
+    if (key === 'k') return 'searchMessages'
     if (e.code === 'Enter') return 'ship'
     return null
   }
@@ -85,6 +88,7 @@ const KEYS: Record<string, string> = {
   nextWaiting: 'J',
   searchSidebar: '⇧F',
   searchConversation: 'F',
+  searchMessages: '⇧K',
   palette: 'K',
   'project:1': '1…9'
 }

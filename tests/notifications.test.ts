@@ -14,6 +14,8 @@ describe('shouldNotify', () => {
     const prefs = { ...DEFAULT_NOTIFICATION_PREFS, done: false }
     expect(shouldNotify(prefs, 'done', away)).toBe(false)
     expect(shouldNotify(prefs, 'error', away)).toBe(true)
+    expect(shouldNotify(prefs, 'ciFailed', away)).toBe(true)
+    expect(shouldNotify({ ...prefs, prReady: false }, 'prReady', away)).toBe(false)
   })
 
   it('never notifies for statuses that are no event', () => {

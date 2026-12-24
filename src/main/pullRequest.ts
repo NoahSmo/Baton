@@ -123,17 +123,21 @@ export async function createPullRequest(root: string, branch: string, draft: Pul
   }
 }
 
+/** How one check of a pull request went. A check run has a status and a conclusion; a commit status has only a state. */
+function outcomeOf(c: Record<string, unknown>): 'passed' | 'failed' | 'pending' {
+  const outcome = String(c.conclusion || c.state || c.status || '').toUpperCase()
+  if (['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(outcome)) return 'passed'
+  if (['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(outcome)) return 'failed'
+  return 'pending'
+}
+
 /** What `gh pr view --json …` said, reduced to what the panel shows; null when it is not a pull request. */
 export function parseStatus(raw: unknown): PullRequestStatus | null {
   const pr = (raw ?? {}) as Record<string, unknown>
   if (typeof pr.number !== 'number' || typeof pr.url !== 'string') return null
   const checks = { passed: 0, failed: 0, pending: 0 }
   for (const c of Array.isArray(pr.statusCheckRollup) ? (pr.statusCheckRollup as Record<string, unknown>[]) : []) {
-    // A check run has a status and a conclusion; a commit status has only a state.
-    const outcome = String(c.conclusion || c.state || c.status || '').toUpperCase()
-    if (['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(outcome)) checks.passed++
-    else if (['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(outcome)) checks.failed++
-    else checks.pending++
+    checks[outcomeOf(c)]++
   }
   const state = String(pr.state).toUpperCase()
   const review = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes', REVIEW_REQUIRED: 'required' }[String(pr.reviewDecision)] as PullRequestStatus['review'] | undefined
@@ -145,6 +149,82 @@ export function parseStatus(raw: unknown): PullRequestStatus | null {
     mergeable: pr.mergeable === 'MERGEABLE' ? true : pr.mergeable === 'CONFLICTING' ? false : null,
     review: review ?? null,
     checks
+  }
+}
+
+/** Characters of a failing job's log kept: the end, where the error is. */
+const MAX_LOG_CHARS = 20_000
+
+/** Jobs whose log is fetched: past a few, they mostly fail for the same reason. */
+const MAX_LOGS = 4
+
+/** A job's log without colours, nor the job, step and time GitHub puts before each line. */
+export function cleanLog(raw: string): string {
+  const text = raw
+    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+    .replace(/\r/g, '')
+    .replace(/^\uFEFF/gm, '')
+    .replace(/^(?:[^\t\n]*\t[^\t\n]*\t)?\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/gm, '')
+    .trim()
+  return text.length > MAX_LOG_CHARS ? `… (start cut)\n${text.slice(-MAX_LOG_CHARS)}` : text
+}
+
+export interface FailedCheck {
+  name: string
+  url: string
+  /** Empty when the check keeps its log elsewhere. */
+  log: string
+}
+
+/** Checks of `gh pr view --json statusCheckRollup` that failed, with the GitHub Actions job behind each. */
+export function failedRuns(raw: unknown): { name: string; url: string; job: string | null }[] {
+  const all = (raw as { statusCheckRollup?: unknown } | null)?.statusCheckRollup
+  return (Array.isArray(all) ? (all as Record<string, unknown>[]) : []).filter((c) => outcomeOf(c) === 'failed').map((c) => {
+    const url = String(c.detailsUrl ?? c.targetUrl ?? '')
+    return { name: String(c.name ?? c.context ?? 'check'), url, job: url.match(/\/actions\/runs\/\d+\/job\/(\d+)/)?.[1] ?? null }
+  })
+}
+
+const LOG_OPTIONS = { timeout: 60_000, maxBuffer: 64 * 1024 * 1024 }
+
+/** What the failing checks of a branch's pull request printed. */
+export async function failedChecks(root: string, branch: string): Promise<FailedCheck[]> {
+  const output = (cli: Cli, ...args: string[]) => exec(cli, args, { cwd: root, ...LOG_OPTIONS }).then((r) => r.stdout)
+  if ((await provider(root)) === 'glab') {
+    const mr = await glabView(root, branch)
+    const pipeline = mr?.head_pipeline as { id?: number; project_id?: number } | null | undefined
+    if (!pipeline?.id) return []
+    const project = `projects/${pipeline.project_id ?? mr!.project_id}`
+    try {
+      const jobs = JSON.parse(await output('glab', 'api', `${project}/pipelines/${pipeline.id}/jobs?scope[]=failed`)) as { id: number; name: string; web_url: string }[]
+      return await Promise.all(
+        jobs.map(async (job, i) => ({
+          name: job.name,
+          url: job.web_url,
+          log: i < MAX_LOGS ? await output('glab', 'api', `${project}/jobs/${job.id}/trace`).then(cleanLog, () => '') : ''
+        }))
+      )
+    } catch (err) {
+      throw explain(err)
+    }
+  }
+  try {
+    const failed = failedRuns(JSON.parse(await output('gh', 'pr', 'view', branch, '--json', 'statusCheckRollup')))
+    return await Promise.all(
+      failed.map(async ({ name, url, job }, i) => {
+        // gh keeps to the failing steps, but only once the whole run is over; the API has a job's log before that.
+        const log =
+          job && i < MAX_LOGS
+            ? await output('gh', 'run', 'view', '--job', job, '--log-failed')
+                .then((text) => text.trim() || Promise.reject(new Error('empty')))
+                .catch(() => output('gh', 'api', `repos/{owner}/{repo}/actions/jobs/${job}/logs`))
+                .then(cleanLog, () => '')
+            : ''
+        return { name, url, log }
+      })
+    )
+  } catch (err) {
+    throw explain(err)
   }
 }
 

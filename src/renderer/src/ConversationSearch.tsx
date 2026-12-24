@@ -8,6 +8,8 @@ interface Props {
   scroller: RefObject<HTMLElement | null>
   /** Changes whenever the transcript does, so the matches are found again. */
   revision: unknown
+  /** A message found from another conversation: what to look for, and the entry to start at. */
+  start?: { query: string; seq: number }
   onClose(): void
 }
 
@@ -35,9 +37,11 @@ function reveal(range: Range): void {
   range.startContainer.parentElement?.scrollIntoView({ block: 'center' })
 }
 
-export function ConversationSearch({ scroller, revision, onClose }: Props) {
+export function ConversationSearch({ scroller, revision, start, onClose }: Props) {
   const t = useT()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(start?.query ?? '')
+  /** Entry still to be shown: its conversation may not be loaded yet. */
+  const landing = useRef(start?.seq)
   const [at, setAt] = useState(0)
   const [total, setTotal] = useState(0)
   const ranges = useRef<Range[]>([])
@@ -56,6 +60,13 @@ export function ConversationSearch({ scroller, revision, onClose }: Props) {
     ranges.current = root && query ? collectRanges(root, query) : []
     setTotal(ranges.current.length)
     setAt((current) => Math.min(current, Math.max(0, ranges.current.length - 1)))
+    const entry = landing.current === undefined ? null : root?.querySelector(`[data-seq="${landing.current}"]`)
+    if (!entry) return
+    landing.current = undefined
+    const index = ranges.current.findIndex((range) => entry.contains(range.startContainer))
+    if (index !== -1) setAt(index)
+    // After the transcript has settled at its newest entry, as it does when it opens.
+    requestAnimationFrame(() => (index === -1 ? entry.scrollIntoView({ block: 'center' }) : reveal(ranges.current[index])))
   }, [query, revision, scroller])
 
   // Paint the matches, the current one apart.
@@ -91,6 +102,7 @@ export function ConversationSearch({ scroller, revision, onClose }: Props) {
         aria-label={t.search.placeholder}
         onChange={(e) => {
           moved.current = true
+          landing.current = undefined
           setAt(0)
           setQuery(e.target.value)
         }}

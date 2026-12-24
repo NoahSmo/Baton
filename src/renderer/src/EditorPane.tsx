@@ -6,6 +6,7 @@ import { EditorView, keymap } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { openContextMenu } from './contextMenu'
+import type { FileTarget } from '../../shared/filePaths'
 import type { Feature, FileEntry, GitChange, GitChangeKind, GitStatus } from '../../shared/types'
 import { DiffView } from './DiffView'
 import { GitActions } from './GitActions'
@@ -27,6 +28,8 @@ interface Props {
   /** Which list the side column shows. */
   panel: EditorPanel
   onPanel(panel: EditorPanel): void
+  /** A file asked for from the conversation; `id` tells two requests for the same one apart. */
+  request?: FileTarget & { id: number }
 }
 
 export type EditorPanel = 'files' | 'changes' | 'history' | 'pr'
@@ -62,7 +65,7 @@ interface Buffer {
 const parentOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 
 /** File tree and code editor over a feature's worktree. */
-export function EditorPane({ feature, visible, size, git, panel, onPanel }: Props) {
+export function EditorPane({ feature, visible, size, git, panel, onPanel, request }: Props) {
   const t = useT()
   const id = feature.id
   /** Loaded directories, by path; '' is the root. */
@@ -81,6 +84,7 @@ export function EditorPane({ feature, visible, size, git, panel, onPanel }: Prop
   const [naming, setNaming] = useState<{ kind: 'create'; dir: string; isDirectory: boolean } | { kind: 'rename'; path: string } | null>(null)
   const buffers = useRef(new Map<string, Buffer>())
   const view = useRef<EditorView | null>(null)
+  const lineRequest = useRef<{ path: string; line: number } | null>(null)
   const host = useRef<HTMLDivElement>(null)
 
   const active = tabs.find((tab) => tab.path === activePath) ?? null
@@ -186,6 +190,23 @@ export function EditorPane({ feature, visible, size, git, panel, onPanel }: Prop
     }
   }
 
+  /** Puts the cursor on the line asked for, once its file is the one showing. */
+  function goToLine() {
+    const target = lineRequest.current
+    const editor = view.current
+    if (!target || !editor || buffers.current.get(target.path)?.state !== editor.state) return
+    lineRequest.current = null
+    const { doc } = editor.state
+    const { from } = doc.line(Math.min(target.line, doc.lines))
+    editor.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: 'center' }) })
+  }
+
+  useEffect(() => {
+    if (!request) return
+    lineRequest.current = request.line ? { path: request.path, line: request.line } : null
+    void openFile(request.path).then(goToLine)
+  }, [request?.id])
+
   function selectTab(path: string) {
     setDiffPath(null)
     setActivePath(path)
@@ -283,6 +304,7 @@ export function EditorPane({ feature, visible, size, git, panel, onPanel }: Prop
     const buffer = activePath ? buffers.current.get(activePath) : undefined
     if (!buffer || !view.current || !showsText) return
     if (view.current.state !== buffer.state) view.current.setState(buffer.state)
+    goToLine()
     if (visible) view.current.focus()
   }, [activePath, showsText])
 

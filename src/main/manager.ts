@@ -51,6 +51,8 @@ import {
 } from '../shared/types'
 import { DEFAULT_ACCOUNT, isLoginError, projectAccountKeys } from '../shared/accounts'
 import { parseAgentSettings } from '../shared/agentSettings'
+import { pullRequestEvent, type PullRequestEvent } from '../shared/pullRequest'
+import { sanitizeTemplates } from '../shared/templates'
 import { AgentSession, type AgentOutput } from './agent'
 import { removeAttachments, saveFiles, saveImages, withFiles } from './attachments'
 import { sessionEvents } from './cliImport'
@@ -60,7 +62,7 @@ import { abortMerge, checkConflicts, finishMerge, mergeUpstream, resolveConflict
 import { changesSince, commitChanges, commitOp, gitStatus, hasLanded, isPushed, lastGitActivity, listBranches, pull, push, snapshotTree, strayWorktrees, switchBranch } from './git'
 import type { LinearClient } from './linear'
 import type { ContextSnapshot } from '../shared/context'
-import { baseBranch, createPullRequest, mergePullRequest, pullRequestStatus } from './pullRequest'
+import { baseBranch, createPullRequest, failedChecks, mergePullRequest, pullRequestStatus } from './pullRequest'
 import type { Store } from './store'
 import { applyChanges, captureChanges, discardTrash, listTrash, readMeta, saveToTrash } from './trash'
 import { addWorktreeOnBranch, createWorktree, fetchRemotes, git, removeWorktree, repoState, type Worktree } from './worktree'
@@ -90,6 +92,9 @@ const MAX_IMAGE_CHARS = 200_000
 const sanitizeImage = (image: string | null | undefined): string | null =>
   image && image.startsWith('data:image/png;base64,') && image.length <= MAX_IMAGE_CHARS ? image : null
 
+/** How long a pull request with nothing going on is left alone between two looks. */
+const PR_QUIET_MS = 5 * 60 * 1000
+
 const isActive = (f: Feature) => f.status === 'working' || f.status === 'waiting'
 
 export interface ManagerSink {
@@ -101,6 +106,8 @@ export interface ManagerSink {
   backgroundTasks(featureId: string, tasks: BackgroundTask[]): void
   /** Called when a feature moves to a status worth notifying about. */
   attention(feature: Feature): void
+  /** Checks of a feature's pull request failed, or nothing stands in the way of its merge any more. */
+  pullRequest(feature: Feature, event: PullRequestEvent): void
   /** A usage window is nearly used up (called once per window), or null once the limit lifted. */
   usageWarning(warning: UsageWarning | null): void
   /** What the agents last reported of each usage window; empty once the limit lifted. */
@@ -121,6 +128,9 @@ export class Manager {
    * refused the last request, so an unrelated one allowing requests does not lift it.
    */
   private limits = new Map<string, { until: number; type: string | undefined; timer: ReturnType<typeof setTimeout> }>()
+  /** Pull request of each agent as last seen, and when it was looked at. */
+  private pullRequests = new Map<string, { status?: PullRequestStatus; at: number }>()
+  private refreshingPullRequests = false
   /** What the running turn of each agent was sent, to send again under another account if its own runs out. */
   private inflight = new Map<string, PendingMessage[]>()
   /** Sessions replaced by one under another account: whatever they still say is stale. */
@@ -164,7 +174,7 @@ export class Manager {
   /** A feature as the interface shows it: with its place in the queue, which the store does not know. */
   private view(feature: Feature): Feature {
     const place = [...this.queue.keys()].indexOf(feature.id)
-    return { ...feature, queuePosition: place === -1 ? null : place + 1 }
+    return { ...feature, queuePosition: place === -1 ? null : place + 1, pr: this.pullRequests.get(feature.id)?.status }
   }
 
   /** The queue changed: every queued agent may have a new place. */
@@ -332,10 +342,7 @@ export class Manager {
     if (!project) throw new Error(this.t().errors.unknownProject)
     const updated: Project = {
       ...project,
-      templates: templates
-        .map((x) => ({ id: x.id || randomUUID(), name: x.name.trim(), text: x.text.trim() }))
-        .filter((x) => x.text)
-        .map((x) => ({ ...x, name: x.name || x.text.slice(0, 24).trim() }))
+      templates: sanitizeTemplates(templates)
     }
     this.store.updateProject(updated)
     return updated
@@ -813,6 +820,7 @@ export class Manager {
     }
     removeAttachments(this.attachmentsDir(featureId))
     this.store.deleteFeature(featureId)
+    this.pullRequests.delete(featureId)
     this.sink.featureRemoved(featureId)
   }
 
@@ -865,7 +873,55 @@ export class Manager {
     if (pr?.state === 'open' && pr.url !== this.store.getFeature(featureId)?.prUrl && branch !== (await baseBranch(feature.worktreePath)) && branch !== this.pullBranchOf(featureId)) {
       this.patch(featureId, { prUrl: pr.url })
     }
+    this.trackPullRequest(featureId, pr)
     return pr
+  }
+
+  /** Remembers how an agent's pull request stands, and tells when that changed. */
+  private trackPullRequest(featureId: string, pr: PullRequestStatus | null): void {
+    const before = this.pullRequests.get(featureId)?.status
+    const feature = this.store.getFeature(featureId)
+    // No answer is no news: the host may just be out of reach.
+    const status = pr && pr.url === feature?.prUrl ? pr : before
+    this.pullRequests.set(featureId, { status, at: Date.now() })
+    if (!feature || !status || JSON.stringify(status) === JSON.stringify(before)) return
+    this.sink.feature(this.view(feature))
+    const event = pullRequestEvent(before, status)
+    if (event) this.sink.pullRequest(feature, event)
+  }
+
+  /** Looks at the open pull requests, those with checks running every time and the others now and then. */
+  async refreshPullRequests(): Promise<void> {
+    if (this.refreshingPullRequests) return
+    this.refreshingPullRequests = true
+    try {
+      for (const { id, prUrl, archived } of this.store.listFeatures()) {
+        const known = this.pullRequests.get(id)
+        if (!prUrl || archived || (known?.status && known.status.state !== 'open')) continue
+        if (known && !known.status?.checks.pending && Date.now() - known.at < PR_QUIET_MS) continue
+        await this.pullRequestStatus(id).catch(() => this.pullRequests.set(id, { ...known, at: Date.now() }))
+      }
+    } finally {
+      this.refreshingPullRequests = false
+    }
+  }
+
+  /** Has the agent fix the failing checks of its pull request, their logs in hand. */
+  async fixChecks(featureId: string): Promise<void> {
+    const { worktreePath } = this.mustGet(featureId)
+    const { branch } = await gitStatus(worktreePath)
+    if (!branch) throw new Error(this.t().errors.detachedHead)
+    const failed = await failedChecks(worktreePath, branch)
+    if (!failed.length) throw new Error(this.t().errors.noFailedCheck)
+    // As a document: the agent reads what it needs of it, and the conversation stays readable.
+    const dir = await mkdtemp(join(tmpdir(), 'baton-ci-'))
+    try {
+      const file = join(dir, 'ci.log')
+      await writeFile(file, failed.map((c) => `===== ${c.name} =====\n${c.url}\n\n${c.log || '(no log available)'}\n`).join('\n'))
+      this.send(featureId, this.t().pr.fixPrompt(failed.map((c) => c.name).join(', ')), { files: [file] })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   }
 
   /** Looks for a pull request the app did not open; asks the host only about a branch that was pushed. */
@@ -884,6 +940,7 @@ export class Manager {
     const { branch } = await gitStatus(feature.worktreePath)
     if (!branch) throw new Error(this.t().errors.detachedHead)
     await mergePullRequest(feature.worktreePath, branch, method)
+    void this.pullRequestStatus(featureId).catch(() => {})
   }
 
   /** Looks up what has been merged on the remotes since the last time. */
@@ -1029,7 +1086,8 @@ export class Manager {
   private record(featureId: string, event: UiEvent): void {
     const feature = this.store.getFeature(featureId)
     if (!feature) return
-    this.sink.event(this.store.appendEvent(featureId, event))
+    // Claude reports the usage at every request: only what stops or warns the user is worth keeping.
+    if (event.kind !== 'rate_limit' || event.status !== 'allowed') this.sink.event(this.store.appendEvent(featureId, event))
 
     const patch: Partial<Feature> = { status: nextStatus(feature.status, event) }
     // Tool calls can run in parallel: answering one request does not unblock the others.

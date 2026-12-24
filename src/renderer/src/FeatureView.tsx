@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import type { FileTarget } from '../../shared/filePaths'
 import { atEdge, sentMessages, START, stepHistory, type HistoryCursor } from '../../shared/history'
 import { issuePrompt } from '../../shared/linear'
 import {
@@ -10,6 +11,7 @@ import {
   type GitStatus,
   type PermissionDecision,
   type Project,
+  type PromptTemplate,
   type StoredEvent,
   type TurnStats
 } from '../../shared/types'
@@ -19,6 +21,7 @@ import { collectArtifacts, toolArtifacts } from './artifacts'
 import { AttachButton, DraftAttachments, SentAttachments } from './Attachments'
 import { ContextMeter } from './ContextMeter'
 import { ConversationSearch } from './ConversationSearch'
+import { FileLinksProvider, FileText, MARKDOWN } from './FileLinks'
 import { loadDraft, saveDraft } from './drafts'
 import { GitActions } from './GitActions'
 import { openContextMenu } from './contextMenu'
@@ -38,6 +41,13 @@ import { TemplateChips } from './TemplatesDialog'
 import { buildTranscript, followUp, groupTools, toolState, toolSummary, type Block, type Item, type ToolItem, type Todo } from './transcript'
 import { toMessageAttachments, useAttachments } from './useAttachments'
 
+/** Where a search across conversations leads: an entry of the transcript, and the text found in it. */
+export interface MessageJump {
+  featureId: string
+  seq: number
+  query: string
+}
+
 interface Props {
   feature: Feature
   project: Project | undefined
@@ -49,6 +59,13 @@ interface Props {
   git: GitStatus | null
   /** Opens the editor on the list of changed files. */
   onShowChanges(): void
+  onOpenFile(target: FileTarget): void
+  /** Prompts offered in every project. */
+  sharedTemplates: PromptTemplate[]
+  /** A message to show, picked from a search across conversations. */
+  jump: MessageJump | null
+  /** The message is being shown: coming back to this agent must not show it again. */
+  onJumped(): void
   linearConnected: boolean
   /** The dialog linking this agent to an issue is open. */
   linking: boolean
@@ -92,6 +109,10 @@ export function FeatureView({
   background,
   git,
   onShowChanges,
+  onOpenFile,
+  sharedTemplates,
+  jump,
+  onJumped,
   linearConnected,
   linking,
   onLinking,
@@ -111,6 +132,13 @@ export function FeatureView({
   /** Caret position to restore once a message recalled from the history is on screen. */
   const caretAtEnd = useRef(false)
   const [finding, setFinding] = useState(false)
+  const [landing, setLanding] = useState<MessageJump | null>(null)
+  useEffect(() => {
+    if (!jump) return
+    setLanding(jump)
+    setFinding(true)
+    onJumped()
+  }, [jump])
   const [commands, setCommands] = useState<SlashCommandInfo[] | null>(null)
   const [commandIndex, setCommandIndex] = useState(0)
   const query = commandQuery(draft)
@@ -342,7 +370,18 @@ export function FeatureView({
         <>
         {todos.length > 0 && <PlanBanner todos={todos} />}
 
-        {finding && <ConversationSearch scroller={scroller} revision={searchRevision} onClose={() => setFinding(false)} />}
+        {finding && (
+          <ConversationSearch
+            key={landing ? `${landing.seq}:${landing.query}` : ''}
+            scroller={scroller}
+            revision={searchRevision}
+            start={landing ?? undefined}
+            onClose={() => {
+              setFinding(false)
+              setLanding(null)
+            }}
+          />
+        )}
 
         <div
           className="transcript"
@@ -355,56 +394,58 @@ export function FeatureView({
           role="log"
           aria-label={t.feature.conversation}
         >
-          <div className="transcript-inner">
-            {items.length === 0 && !stream && <p className="transcript-empty">{t.feature.sendFirst}</p>}
-            {blocks.map((block) =>
-              block.type === 'tools' ? (
-                <ToolRun key={block.seq} tools={block.tools}>
-                  <ToolCluster tools={block.tools} />
-                </ToolRun>
-              ) : block.type === 'tool' ? (
-                <ToolRun key={block.seq} tools={[block]}>
-                  <TranscriptItem item={block} featureId={feature.id} onRespond={respond} />
-                </ToolRun>
-              ) : (
-                <TranscriptItem key={block.seq} item={block} featureId={feature.id} onRespond={respond} />
-              )
-            )}
-            {stream && (
-              <div className="msg assistant">
-                <Markdown remarkPlugins={[remarkGfm]}>{stream}</Markdown>
-              </div>
-            )}
-            {feature.status === 'working' && !stream && <div className="thinking">{t.feature.working}</div>}
-            {next && !stream && (
-              <div className="follow-up">
-                {next.login && loginState !== 'done' && (
-                  <button className="primary" disabled={loginState === 'waiting'} title={t.feature.reconnectHint} onClick={() => void signIn()}>
-                    {loginState === 'waiting' ? t.accounts.loggingIn : t.feature.reconnect}
-                  </button>
-                )}
-                <button onClick={() => sendAgain(t.notice.resume)}>{t.notice.resume}</button>
-                {next.retry !== null && (
-                  <button title={t.feature.retryHint} onClick={() => sendAgain(next.retry!)}>
-                    {t.feature.retryTurn}
-                  </button>
-                )}
-                {(loginState === 'done' || loginState === 'failed') && (
-                  <span className="hint" role="status">
-                    {loginState === 'done' ? t.accounts.loggedIn : t.feature.reconnectFailed}
-                  </span>
-                )}
-              </div>
-            )}
-            {background.length > 0 && (
-              <div className="background-tasks">
-                <div className="background-title">{t.feature.backgroundRunning(background.length)}</div>
-                {background.map((task) => (
-                  <BackgroundRow key={task.id} task={task} />
-                ))}
-              </div>
-            )}
-          </div>
+          <FileLinksProvider feature={feature} revision={busy} onOpen={onOpenFile}>
+            <div className="transcript-inner">
+              {items.length === 0 && !stream && <p className="transcript-empty">{t.feature.sendFirst}</p>}
+              {blocks.map((block) =>
+                block.type === 'tools' ? (
+                  <ToolRun key={block.seq} tools={block.tools}>
+                    <ToolCluster tools={block.tools} />
+                  </ToolRun>
+                ) : block.type === 'tool' ? (
+                  <ToolRun key={block.seq} tools={[block]}>
+                    <TranscriptItem item={block} featureId={feature.id} onRespond={respond} />
+                  </ToolRun>
+                ) : (
+                  <TranscriptItem key={block.seq} item={block} featureId={feature.id} onRespond={respond} />
+                )
+              )}
+              {stream && (
+                <div className="msg assistant">
+                  <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN}>{stream}</Markdown>
+                </div>
+              )}
+              {feature.status === 'working' && !stream && <div className="thinking">{t.feature.working}</div>}
+              {next && !stream && (
+                <div className="follow-up">
+                  {next.login && loginState !== 'done' && (
+                    <button className="primary" disabled={loginState === 'waiting'} title={t.feature.reconnectHint} onClick={() => void signIn()}>
+                      {loginState === 'waiting' ? t.accounts.loggingIn : t.feature.reconnect}
+                    </button>
+                  )}
+                  <button onClick={() => sendAgain(t.notice.resume)}>{t.notice.resume}</button>
+                  {next.retry !== null && (
+                    <button title={t.feature.retryHint} onClick={() => sendAgain(next.retry!)}>
+                      {t.feature.retryTurn}
+                    </button>
+                  )}
+                  {(loginState === 'done' || loginState === 'failed') && (
+                    <span className="hint" role="status">
+                      {loginState === 'done' ? t.accounts.loggedIn : t.feature.reconnectFailed}
+                    </span>
+                  )}
+                </div>
+              )}
+              {background.length > 0 && (
+                <div className="background-tasks">
+                  <div className="background-title">{t.feature.backgroundRunning(background.length)}</div>
+                  {background.map((task) => (
+                    <BackgroundRow key={task.id} task={task} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </FileLinksProvider>
           <div className="jump-anchor">
             {away && (
               <button
@@ -425,7 +466,7 @@ export function FeatureView({
           <DraftAttachments drafts={attachments.drafts} rejected={attachments.rejected} onRemove={attachments.remove} />
           {project && (
             <TemplateChips
-              templates={project.templates}
+              templates={[...project.templates, ...sharedTemplates]}
               onPick={(text) => {
                 cursor.current = START
                 caretAtEnd.current = true
@@ -633,15 +674,15 @@ function TranscriptItem({
   switch (item.type) {
     case 'user':
       return (
-        <div className="msg user" onContextMenu={(e) => copyMenu(e, [{ label: 'message', text: item.text }])}>
+        <div className="msg user" data-seq={item.seq} onContextMenu={(e) => copyMenu(e, [{ label: 'message', text: item.text }])}>
           <SentAttachments featureId={featureId} images={item.images} files={item.files} />
           {item.text}
         </div>
       )
     case 'assistant':
       return (
-        <div className="msg assistant" onContextMenu={(e) => copyMenu(e, [{ label: 'message', text: item.text }])}>
-          <Markdown remarkPlugins={[remarkGfm]}>{item.text}</Markdown>
+        <div className="msg assistant" data-seq={item.seq} onContextMenu={(e) => copyMenu(e, [{ label: 'message', text: item.text }])}>
+          <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN}>{item.text}</Markdown>
         </div>
       )
     case 'tool':
@@ -658,7 +699,7 @@ function TranscriptItem({
           <summary>
             <ToolGlyph tool={item} />
             <span className="tool-name">{item.name}</span>
-            <span className="tool-summary">{toolSummary(item.input)}</span>
+            <FileText className="tool-summary" text={toolSummary(item.input)} />
             {!item.result && <span className="tool-state">{item.orphaned ? t.feature.noResult : t.feature.running}</span>}
             {item.result?.isError && <span className="tool-state">{t.feature.failed}</span>}
           </summary>

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DICTS, langFromLocale, type Lang } from '../../shared/i18n'
 import { arrangeFeatures, neighbour, nextWaiting, SIDEBAR_SORTS, type SidebarSort } from '../../shared/features'
 import { linksFromLabels } from '../../shared/linear'
 import { resolveShortcut, shortcutLabel } from '../../shared/shortcuts'
-import type { BackgroundTask, Feature, FeatureStatus, LinearIssue, LinearStatus, Project, QaRun, SentryStatus, StoredEvent, UpdateInfo } from '../../shared/types'
+import type { BackgroundTask, Feature, FeatureStatus, LinearIssue, LinearStatus, Project, PromptTemplate, QaRun, SentryStatus, StoredEvent, UpdateInfo } from '../../shared/types'
 import { BoardView, ISSUE_SOURCES, type IssueSource } from './BoardView'
 import { ContinueDialog } from './ContinueDialog'
 import { CommandPalette, type PaletteEntry } from './CommandPalette'
@@ -11,7 +11,9 @@ import { ConfirmHost } from './ConfirmHost'
 import { DialogFocus } from './DialogFocus'
 import { ContextMenuHost } from './ContextMenuHost'
 import { EditorPane, type EditorPanel } from './EditorPane'
-import { FeatureView } from './FeatureView'
+import { FeatureView, type MessageJump } from './FeatureView'
+import { MessageSearchDialog } from './MessageSearchDialog'
+import type { FileTarget } from '../../shared/filePaths'
 import { canShip } from './GitActions'
 import { LaunchDialog } from './LaunchDialog'
 import { QaDialog } from './QaDialog'
@@ -68,6 +70,7 @@ type Dialog =
   | { kind: 'templates'; project: Project }
   | { kind: 'usage' }
   | { kind: 'palette' }
+  | { kind: 'messages'; query: string }
   | { kind: 'continue'; feature: Feature }
   | { kind: 'project'; project?: Project } | { kind: 'linear' } | { kind: 'sentry' } | null
 
@@ -99,6 +102,11 @@ export function App() {
   /** The right panel is docked beside the conversation unless the user folds it. */
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem('panel-open') !== 'false')
   const [editorPanel, setEditorPanel] = useState<EditorPanel>('changes')
+  /** Last file opened from a conversation. */
+  const [fileRequest, setFileRequest] = useState<(FileTarget & { featureId: string; id: number }) | null>(null)
+  /** Message to show, picked from a search across conversations. */
+  const [jump, setJump] = useState<MessageJump | null>(null)
+  const [sharedTemplates, setSharedTemplates] = useState<PromptTemplate[]>([])
   /** Whether each agent's terminal panel is up, keyed by feature, or by project when it has none. */
   const [terminalPanels, setTerminalPanels] = useState<Record<string, boolean>>({})
   /** Agent being linked to an issue. */
@@ -247,6 +255,7 @@ export function App() {
       setActiveProjectId((cur) => cur ?? s.projects[0]?.id ?? null)
     })
     void window.api.listQaRuns().then(setQaRuns)
+    void window.api.getSharedTemplates().then(setSharedTemplates)
     const offs = [
       window.api.onQaRun((run) =>
         setQaRuns((list) => (list.some((x) => x.id === run.id) ? list.map((x) => (x.id === run.id ? run : x)) : [run, ...list]))
@@ -322,6 +331,25 @@ export function App() {
       return !open
     })
 
+  const shownFeatureId = feature?.id
+  const openFile = useCallback(
+    (target: FileTarget) => {
+      if (!shownFeatureId) return
+      setPanelOpen(true)
+      setEditorPanel('files')
+      setFileRequest((last) => ({ ...target, featureId: shownFeatureId, id: (last?.id ?? 0) + 1 }))
+    },
+    [shownFeatureId]
+  )
+
+  /** Lets the sidebar rename an agent, once its row can be seen. */
+  function renameInSidebar(target: Feature) {
+    setQuery('')
+    setStatusFilter([])
+    if (compact ? !navOpen : !sidebarShown) toggleNav()
+    setTimeout(() => window.dispatchEvent(new CustomEvent('baton:rename', { detail: target.id })), 50)
+  }
+
   // The main process decides whether a notification is worth it, and needs to know what is on screen.
   const shownId = boardShown ? null : (feature?.id ?? null)
   useEffect(() => window.api.reportShownFeature(shownId), [shownId])
@@ -364,6 +392,8 @@ export function App() {
       switch (action) {
         case 'palette':
           return run(() => setDialog((open) => (open?.kind === 'palette' ? null : { kind: 'palette' })))
+        case 'searchMessages':
+          return run(() => setDialog({ kind: 'messages', query: '' }))
         case 'newFeature':
           if (ctx.project && !ctx.boardShown) run(actions.current.openNewFeature)
           return
@@ -427,6 +457,14 @@ export function App() {
     if (project && !boardShown) command('terminal', t.palette.terminal, '⌃`', () => setTerminalOpen((open) => !open))
     if (feature && !boardShown && canShip(feature, git)) command('ship', t.palette.ship, shortcutLabel('ship', IS_MAC), () => window.dispatchEvent(new Event('baton:ship')))
     if (feature?.prUrl && !boardShown) command('merge', t.palette.merge, null, () => window.dispatchEvent(new Event('baton:merge')))
+    command('messages', t.palette.messages, shortcutLabel('searchMessages', IS_MAC), () => setDialog({ kind: 'messages', query: '' }))
+    if (feature && !boardShown) {
+      const { id, title, archived, status } = feature
+      if (['working', 'waiting', 'queued'].includes(status)) command('stop', t.palette.stop(title), null, () => void window.api.interrupt(id))
+      // The rows of the archive are folded away.
+      if (!archived) command('rename', t.palette.rename(title), null, () => renameInSidebar(feature))
+      command('archive', archived ? t.palette.unarchive(title) : t.palette.archive(title), null, () => void window.api.setFeatureArchived(id, !archived))
+    }
     if (project) command('kanban', t.palette.kanban, null, () => setBoard('kanban'))
     if (project) command('linear', t.palette.linear, null, () => {
       setIssueSource('linear')
@@ -601,6 +639,10 @@ export function App() {
                     setPanelOpen(true)
                     setEditorPanel('changes')
                   }}
+                  onOpenFile={openFile}
+                  sharedTemplates={sharedTemplates}
+                  jump={jump?.featureId === feature.id ? jump : null}
+                  onJumped={() => setJump(null)}
                   linearConnected={linear.connected}
                   linking={linkingId === feature.id}
                   onLinking={(open) => setLinkingId(open ? feature.id : null)}
@@ -632,6 +674,7 @@ export function App() {
                     git={f.id === feature?.id ? git : null}
                     panel={editorPanel}
                     onPanel={setEditorPanel}
+                    request={fileRequest?.featureId === f.id ? fileRequest : undefined}
                   />
                 ))}
             </div>
@@ -685,6 +728,7 @@ export function App() {
           repositories={dialog.repositories}
           linearConnected={linear.connected}
           initialIssue={dialog.issue}
+          sharedTemplates={sharedTemplates}
           onClose={() => setDialog(null)}
           onCreated={(f) => {
             setDialog(null)
@@ -728,9 +772,11 @@ export function App() {
       {dialog?.kind === 'templates' && (
         <TemplatesDialog
           project={dialog.project}
+          shared={sharedTemplates}
           onClose={() => setDialog(null)}
-          onSaved={(saved) => {
+          onSaved={(saved, shared) => {
             upsertProject(saved)
+            setSharedTemplates(shared)
             setDialog(null)
           }}
         />
@@ -777,7 +823,19 @@ export function App() {
       {dialog?.kind === 'update' && update && (
         <UpdateDialog update={update} currentVersion={version} onClose={() => setDialog(null)} />
       )}
-      {dialog?.kind === 'palette' && <CommandPalette entries={paletteEntries()} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'palette' && <CommandPalette entries={paletteEntries()} onSearchMessages={(query) => setDialog({ kind: 'messages', query })} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'messages' && (
+        <MessageSearchDialog
+          features={features}
+          projects={projects}
+          initialQuery={dialog.query}
+          onOpen={(f, hit) => {
+            showFeature(f)
+            setJump({ featureId: f.id, seq: hit.seq, query: hit.match })
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       <ContextMenuHost />
       <ConfirmHost />
       <DialogFocus />

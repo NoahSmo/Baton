@@ -12,6 +12,8 @@ import { fetchClaudeUsage } from './claudeUsage'
 import { normalizeAccounts } from '../shared/accounts'
 import { DICTS, LANGS, langFromLocale, type Lang } from '../shared/i18n'
 import { normalizePrefs, shouldNotify } from '../shared/notifications'
+import type { PullRequestEvent } from '../shared/pullRequest'
+import { sanitizeTemplates } from '../shared/templates'
 import { formatReset } from '../shared/time'
 import { DEFAULT_THEME, sanitizeThemes, themeById, type Theme } from '../shared/themes'
 import { normalizeTokenSaver, type TokenSaver } from '../shared/tokenSaver'
@@ -30,6 +32,7 @@ import {
   type CreateFeatureInput,
   type CreateLinearIssueInput,
   type Feature,
+  type FeatureStatus,
   type HandoffDraft,
   type LaunchCommand,
   type QaConfig,
@@ -64,7 +67,7 @@ import {
 import { readImageUrl, storedFilePath } from './attachments'
 import { shrinkAttachments } from './imageShrink'
 import { createEntry, fileMtime, FileWatchers, listDir, readTextFile, renameEntry, resolveInside, writeTextFile } from './files'
-import { commitFiles, gitDirOf, gitLog, headContent, mergePreview, remoteBranches } from './git'
+import { commitFiles, gitDirOf, gitLog, headContent, mergePreview, remoteBranches, worktreeFiles } from './git'
 import { draftHandoff } from './handoff'
 import { baseBranch, draftPullRequest, pullRequestSupport } from './pullRequest'
 import { LinearClient } from './linear'
@@ -304,9 +307,9 @@ function refreshBadge(): void {
   app.dock?.setBadge(attention.size ? String(attention.size) : '')
 }
 
-function notify(feature: Feature): void {
+function notify(feature: Feature, event: FeatureStatus | PullRequestEvent = feature.status): void {
   const focused = Boolean(win?.isFocused())
-  if (!shouldNotify(notificationPrefs, feature.status, { windowFocused: focused, shownFeatureId, featureId: feature.id })) return
+  if (!shouldNotify(notificationPrefs, event, { windowFocused: focused, shownFeatureId, featureId: feature.id })) return
   // The badge counts what the user has not seen: with the window in front, they are looking at it.
   if (!focused) {
     attention.add(feature.id)
@@ -314,7 +317,7 @@ function notify(feature: Feature): void {
   }
   const n = new Notification({
     title: feature.title,
-    body: t().attention[feature.status] ?? t().status[feature.status],
+    body: t().attention[event] ?? t().status[feature.status],
     silent: !notificationPrefs.sound
   })
   n.on('click', () => {
@@ -483,6 +486,8 @@ async function cancellable<T>(jobs: Map<string, AbortController>, id: string, ru
 }
 
 const MERGED_SWEEP_INTERVAL_MS = 15 * 60 * 1000
+
+const PR_POLL_MS = 60 * 1000
 let sweeping = false
 
 /** With the setting on, a merged feature's worktree goes without asking: nothing in it is unsaved. */
@@ -698,6 +703,14 @@ function registerIpc(): void {
   ipcMain.handle('project:setTemplates', (_e, id: string, templates: PromptTemplate[]) =>
     manager.setProjectTemplates(id, templates)
   )
+
+  ipcMain.handle('templates:shared', () => sanitizeTemplates(readSettings().templates))
+  ipcMain.handle('templates:setShared', (_e, given: unknown) => {
+    const templates = sanitizeTemplates(given)
+    writeSettings({ templates })
+    return templates
+  })
+  ipcMain.handle('messages:search', (_e, query: string) => store.searchMessages(String(query)))
 
   ipcMain.handle('feature:create', (_e, input: CreateFeatureInput) =>
     manager.createFeature({ ...input, attachments: shrinkAttachments(input.attachments) })
@@ -924,6 +937,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('files:list', (_e, id: string, dir: string) => listDir(manager.featureRoot(id), dir))
+  ipcMain.handle('files:all', (_e, id: string) => worktreeFiles(manager.featureRoot(id)))
   ipcMain.handle('files:read', (_e, id: string, path: string) => readTextFile(manager.featureRoot(id), path))
   ipcMain.handle('files:write', async (_e, id: string, path: string, content: string, mtimeMs: number) => {
     const root = manager.featureRoot(id)
@@ -1015,6 +1029,7 @@ function registerIpc(): void {
     send('git:changed', id)
     return true
   })
+  ipcMain.handle('pr:fixChecks', (_e, id: string) => manager.fixChecks(id))
   ipcMain.handle('pr:support', (_e, id: string) => pullRequestSupport(manager.featureRoot(id)))
   ipcMain.handle('pr:bases', async (_e, id: string) => {
     const root = manager.featureRoot(id)
@@ -1140,6 +1155,7 @@ void app.whenReady().then(() => {
       notify(f)
       if (f.status === 'done') void qaMonitor.featureDone(f)
     },
+    pullRequest: notify,
     usageWarning: warnUsage,
     usageWindows: setUsageWindows,
     limitLifted: (stopped) => void continueLimited(stopped)
@@ -1155,6 +1171,8 @@ void app.whenReady().then(() => {
   void manager.trashList()
   void removeMergedFeatures()
   setInterval(() => void removeMergedFeatures(), MERGED_SWEEP_INTERVAL_MS)
+  void manager.refreshPullRequests()
+  setInterval(() => void manager.refreshPullRequests(), PR_POLL_MS)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

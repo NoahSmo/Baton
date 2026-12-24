@@ -21,6 +21,7 @@ export function PullRequestStatusCard({ feature, version }: { feature: Feature; 
   const [pr, setPr] = useState<PullRequestStatus | null>(null)
   const [method, setMethod] = useState<MergeMethod>('squash')
   const [busy, setBusy] = useState(false)
+  const [fixing, setFixing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
 
@@ -63,6 +64,18 @@ export function PullRequestStatusCard({ feature, version }: { feature: Feature; 
     }
   }
 
+  async function fix() {
+    setFixing(true)
+    setError(null)
+    try {
+      await window.api.fixChecks(feature.id)
+    } catch (err) {
+      setError(`${t.pr.fixFailed} ${cleanError(err)}`)
+    } finally {
+      setFixing(false)
+    }
+  }
+
   return (
     <section className="pr-status" aria-label={`#${pr.number}`}>
       <p className="pr-status-head">
@@ -78,6 +91,11 @@ export function PullRequestStatusCard({ feature, version }: { feature: Feature; 
         {pr.review && <li className={pr.review === 'approved' ? 'ok' : pr.review === 'changes' ? 'bad' : 'wait'}>{t.pr.review[pr.review]}</li>}
         {pr.mergeable === false && <li className="bad">{t.pr.conflicts}</li>}
       </ul>
+      {pr.state === 'open' && pr.checks.failed > 0 && (
+        <button disabled={fixing} title={t.pr.fixChecksHint} onClick={() => void fix()}>
+          {fixing ? t.pr.fixingChecks : t.pr.fixChecks}
+        </button>
+      )}
       {pr.state === 'open' && (
         <div className="pr-merge">
           <select value={method} aria-label={t.pr.mergeMethod} onChange={(e) => setMethod(e.target.value as MergeMethod)}>

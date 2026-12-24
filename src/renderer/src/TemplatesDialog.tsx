@@ -7,16 +7,28 @@ import { DialogClose } from './DialogClose'
 
 interface Props {
   project: Project
+  /** Prompts offered in every project. */
+  shared: PromptTemplate[]
   onClose(): void
-  onSaved(project: Project): void
+  onSaved(project: Project, shared: PromptTemplate[]): void
 }
 
 const blank = (): PromptTemplate => ({ id: crypto.randomUUID(), name: '', text: '' })
 
-/** Edits the ready-made prompts of a project. */
-export function TemplatesDialog({ project, onClose, onSaved }: Props) {
+type Scope = 'project' | 'shared'
+
+/** Edits the ready-made prompts of a project, and those every project shares. */
+export function TemplatesDialog({ project, shared, onClose, onSaved }: Props) {
   const t = useT()
-  const [rows, setRows] = useState<PromptTemplate[]>(() => (project.templates.length ? project.templates : [blank()]))
+  const [scope, setScope] = useState<Scope>('project')
+  // Both lists are kept while switching, and saved together.
+  const [initial] = useState<Record<Scope, PromptTemplate[]>>(() => ({
+    project: project.templates.length ? project.templates : [blank()],
+    shared: shared.length ? shared : [blank()]
+  }))
+  const [lists, setLists] = useState(initial)
+  const rows = lists[scope]
+  const setRows = (change: (list: PromptTemplate[]) => PromptTemplate[]) => setLists((all) => ({ ...all, [scope]: change(all[scope]) }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -29,7 +41,9 @@ export function TemplatesDialog({ project, onClose, onSaved }: Props) {
     setBusy(true)
     setError('')
     try {
-      onSaved(await window.api.setProjectTemplates(project.id, rows))
+      // A list left alone is not written back.
+      const saved = lists.shared === initial.shared ? shared : await window.api.setSharedTemplates(lists.shared)
+      onSaved(await window.api.setProjectTemplates(project.id, lists.project), saved)
     } catch (err) {
       setError(cleanError(err))
       setBusy(false)
@@ -42,7 +56,14 @@ export function TemplatesDialog({ project, onClose, onSaved }: Props) {
         <DialogClose onClose={onClose} />
         <h2>{t.templates.title}</h2>
         <p className="hint">{t.templates.hint}</p>
-        <div className="template-rows">
+        <div className="template-scope" role="group" aria-label={t.templates.scope}>
+          {(['project', 'shared'] as const).map((x) => (
+            <button key={x} type="button" className={`filter${scope === x ? ' selected' : ''}`} aria-pressed={scope === x} onClick={() => setScope(x)}>
+              {x === 'project' ? t.templates.thisProject : t.templates.everyProject}
+            </button>
+          ))}
+        </div>
+        <div className="template-rows" key={scope}>
           {rows.map((row, i) => (
             <div className="template-row" key={row.id}>
               <input
@@ -90,7 +111,7 @@ export function TemplatesDialog({ project, onClose, onSaved }: Props) {
   )
 }
 
-/** One-click prompts of a project, as chips. */
+/** One-click prompts, as chips. */
 export function TemplateChips({ templates, onPick }: { templates: PromptTemplate[]; onPick(text: string): void }) {
   const t = useT()
   if (!templates.length) return null
