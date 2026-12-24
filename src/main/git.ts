@@ -15,6 +15,12 @@ function kindOf(xy: string): GitChangeKind {
   return 'modified'
 }
 
+/** Every file of the worktree git does not ignore, relative to it. */
+export async function worktreeFiles(root: string): Promise<string[]> {
+  const out = await gitRaw(root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard')
+  return [...new Set(out.split('\0').filter(Boolean))]
+}
+
 /** Text after the nth space: paths come last on a status line and may hold spaces themselves. */
 function afterFields(line: string, fields: number): string {
   let at = 0

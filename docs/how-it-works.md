@@ -23,7 +23,7 @@ Everything is in `~/.baton/`; set `BATON_DATA_DIR` to put it elsewhere.
 |---|---|
 | `state.db` | projects, agents and conversation history (SQLite) |
 | `worktrees/` | one git worktree per agent |
-| `settings.json` | language, theme, app icon, agents allowed at once, notifications |
+| `settings.json` | language, theme, app icon, agents allowed at once, notifications, prompts shared by all projects |
 | `attachments/` | images and files sent to agents |
 | `trash/` | uncommitted changes of deleted agents, for 7 days |
 | `linear.key` | your Linear API key, encrypted with the system keychain |

@@ -1,3 +1,4 @@
+import type { Snippet } from './messageSearch'
 import type { Lang } from './i18n'
 import type { ContextSnapshot } from './context'
 import type { SlashCommandInfo } from './slashCommands'
@@ -346,6 +347,8 @@ export interface NotificationPrefs {
   done: boolean
   error: boolean
   limited: boolean
+  ciFailed: boolean
+  prReady: boolean
   sound: boolean
   /** Also notify with the window in front, unless the agent concerned is the one on screen. */
   whenFocused: boolean
@@ -356,6 +359,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   done: true,
   error: true,
   limited: true,
+  ciFailed: true,
+  prReady: true,
   sound: true,
   whenFocused: false
 }
@@ -578,6 +583,8 @@ export interface Feature {
   queuePosition: number | null
   /** Pull request opened from the app for this branch. */
   prUrl: string | null
+  /** Where that pull request stood when last looked at; not stored. */
+  pr?: PullRequestStatus
   /** Tree of the worktree when the last turn began, to show what that turn changed. */
   turnBase: string | null
   createdAt: number
@@ -758,6 +765,14 @@ export type MenuAction =
   | 'cherry-pick-commit'
   | 'revert-commit'
   | 'branch-commit'
+
+/** A message of any conversation holding the text searched for. */
+export interface MessageHit extends Snippet {
+  featureId: string
+  seq: number
+  at: number
+  from: 'user' | 'assistant'
+}
 
 export interface AppState {
   projects: Project[]
@@ -1101,6 +1116,8 @@ export interface Api {
   pullRequestStatus(featureId: string): Promise<PullRequestStatus | null>
   /** Merges the pull request after asking; false when declined. */
   mergePullRequest(featureId: string, method: MergeMethod): Promise<boolean>
+  /** Hands the logs of the failing checks to the agent, and asks it to fix them. */
+  fixChecks(featureId: string): Promise<void>
   /** Has Claude sum up an agent's work so another can carry on. */
   draftHandoff(featureId: string): Promise<HandoffDraft>
   cancelDraftHandoff(featureId: string): void
@@ -1111,6 +1128,13 @@ export interface Api {
   /** Moves a queued agent to the front of the queue. */
   promoteQueued(featureId: string): Promise<void>
   setProjectTemplates(projectId: string, templates: PromptTemplate[]): Promise<Project>
+  /** Prompts offered in every project. */
+  getSharedTemplates(): Promise<PromptTemplate[]>
+  setSharedTemplates(templates: PromptTemplate[]): Promise<PromptTemplate[]>
+  /** Messages of every conversation holding a text, newest first. */
+  searchMessages(query: string): Promise<MessageHit[]>
+  /** Every file of the worktree git does not ignore, relative to it. */
+  worktreeFiles(featureId: string): Promise<string[]>
   getNotificationPrefs(): Promise<NotificationPrefs>
   setNotificationPrefs(prefs: NotificationPrefs): Promise<void>
   /** Tells the main process which agent is on screen, null for none. */

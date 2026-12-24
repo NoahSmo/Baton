@@ -4,6 +4,7 @@ import { SHORTCUT_LIST, shortcutLabel } from '../../shared/shortcuts'
 import { newCustomTheme, THEMES, themeById, TRANSLUCENT_KEYS, type Palette, type Theme } from '../../shared/themes'
 import { DEFAULT_ACCOUNT } from '../../shared/accounts'
 import { COMPACT_AT_CHOICES, TURN_BUDGET_CHOICES, type TokenSaver } from '../../shared/tokenSaver'
+import { NOTIFICATION_EVENTS } from '../../shared/notifications'
 import { APP_ICONS, type AppIcon, type ClaudeAccounts, type ClaudeAccountStatus, type Feature, type NotificationPrefs, type TrashEntry } from '../../shared/types'
 import { useLang, useT } from './i18n'
 import { cleanError } from './NewFeatureDialog'
@@ -38,8 +39,6 @@ interface Props {
   onRestored(feature: Feature): void
   onClose(): void
 }
-
-const EVENTS = ['waiting', 'done', 'error', 'limited'] as const
 
 /** A setting: its name and what it does on the left, its control on the right. */
 function Row({ label, hint, children }: { label: string; hint?: string; children?: ReactNode }) {
@@ -454,7 +453,7 @@ export function SettingsDialog({ version, section: initialSection, onLanguage, o
       <>
         <h4 className="settings-group">{t.settings.events}</h4>
         <div className="settings-card">
-          {EVENTS.map((event) => (
+          {NOTIFICATION_EVENTS.map((event) => (
             <Toggle key={event} label={t.notifications.events[event]} checked={prefs[event]} onChange={(value) => changePrefs({ [event]: value })} />
           ))}
         </div>

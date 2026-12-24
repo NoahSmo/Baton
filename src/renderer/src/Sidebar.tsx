@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { projectNames } from '../../shared/linear'
 import { shortcutLabel } from '../../shared/shortcuts'
 import { arrangeFeatures, SIDEBAR_SORTS, STALE_DAYS, STALE_MS, staleFeatures, type SidebarSort } from '../../shared/features'
-import type { Feature, FeatureStatus, Project, QaRun, TerminalTarget } from '../../shared/types'
+import { checksState, isMergeable } from '../../shared/pullRequest'
+import type { Feature, FeatureStatus, Project, PullRequestStatus, QaRun, TerminalTarget } from '../../shared/types'
 import { openContextMenu } from './contextMenu'
 import { formatUsd } from '../../shared/format'
 import { formatReset } from '../../shared/time'
@@ -65,6 +66,19 @@ interface Props {
   /** Brings the terminal panel up. */
   onShowTerminal(): void
   linearConnected: boolean
+}
+
+/** Number of an agent's open pull request, coloured after its checks. */
+function PullRequestBadge({ pr }: { pr: PullRequestStatus }) {
+  const t = useT()
+  const checks = checksState(pr)
+  const label = [`#${pr.number}`, checks && t.pr.badge[checks], isMergeable(pr) && t.pr.ready].filter(Boolean).join(' · ')
+  return (
+    <span className={`feature-row-pr ${checks ?? ''}`} title={label} aria-label={label}>
+      #{pr.number}
+      {checks && <span aria-hidden="true">{{ failed: '✕', pending: '•', passed: '✓' }[checks]}</span>}
+    </span>
+  )
 }
 
 export function Sidebar({
@@ -148,6 +162,13 @@ export function Sidebar({
     }
     window.addEventListener('baton:search-sidebar', focus)
     return () => window.removeEventListener('baton:search-sidebar', focus)
+  }, [])
+
+  // So does renaming from the palette.
+  useEffect(() => {
+    const rename = (e: Event) => setRenamingId((e as CustomEvent<string>).detail)
+    window.addEventListener('baton:rename', rename)
+    return () => window.removeEventListener('baton:rename', rename)
   }, [])
 
   function commitRename(feature: Feature, title: string) {
@@ -274,6 +295,7 @@ export function Sidebar({
         <span className="feature-row-sub">
           {f.model && <span>{shortModel(f.model)}</span>}
           {f.linear && <span className="feature-row-issue">{f.linear.identifier}</span>}
+          {f.pr?.state === 'open' && <PullRequestBadge pr={f.pr} />}
         </span>
         <span className="feature-row-sub num">
           {f.contextTokens > 0 && <span>{compact(f.contextTokens)}</span>}

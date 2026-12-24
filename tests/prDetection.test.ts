@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,7 +19,8 @@ vi.mock('../src/main/agent', () => ({
 }))
 
 const status = vi.hoisted(() => vi.fn())
-vi.mock('../src/main/pullRequest', async (original) => ({ ...(await original<object>()), pullRequestStatus: status }))
+const failedChecks = vi.hoisted(() => vi.fn())
+vi.mock('../src/main/pullRequest', async (original) => ({ ...(await original<object>()), pullRequestStatus: status, failedChecks }))
 
 import { Manager } from '../src/main/manager'
 import { baseBranch } from '../src/main/pullRequest'
@@ -27,18 +28,22 @@ import { remoteBranches } from '../src/main/git'
 import { Store } from '../src/main/store'
 import { DICTS } from '../src/shared/i18n'
 
-const pr = (state: PullRequestStatus['state']) => ({ number: 7, url: 'https://github.com/a/b/pull/7', state }) as PullRequestStatus
+const pr = (state: PullRequestStatus['state'], checks = {}) =>
+  ({ number: 7, url: 'https://github.com/a/b/pull/7', state, draft: false, mergeable: true, review: null, checks: { passed: 0, failed: 0, pending: 0, ...checks } }) as PullRequestStatus
 
 describe('pull requests of a branch', () => {
   let base: string
   let clone: string
   let store: Store
   let manager: Manager
+  let told: string[]
   const run = (cwd: string, ...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd, stdio: 'pipe' }).toString()
 
   beforeEach(() => {
     status.mockReset()
+    failedChecks.mockReset()
+    told = []
     base = realpathSync(mkdtempSync(join(tmpdir(), 'baton-pr-')))
     clone = join(base, 'clone')
     run(base, 'init', '--bare', '-b', 'main', join(base, 'origin.git'))
@@ -51,7 +56,7 @@ describe('pull requests of a branch', () => {
     store = new Store(':memory:')
     store.insertProject({ id: 'p', name: 'P', path: clone, color: '#fff', linearProjects: [], linearLabels: [], commands: [], templates: [], worktrees: true, pullBranch: 'dev', accountIds: [], qa: { enabled: false, command: '' } } as never)
     store.insertFeature({ id: 'f', projectId: 'p', title: 'f', linear: null, branch: 'feat/x', worktreePath: clone, status: 'idle', permissionMode: 'default', agentModel: 'sonnet', agentEffort: null, accountId: null, sessionId: null, model: null, costUsd: 0, contextTokens: 0, limitResetsAt: null, pinned: false, archived: false, createdAt: 0, updatedAt: 0 } as unknown as Feature)
-    const sink = new Proxy({}, { get: () => () => {} })
+    const sink = new Proxy({}, { get: (_, name) => (_f: unknown, event: string) => name === 'pullRequest' && told.push(event) })
     manager = new Manager(store, join(base, 'wt'), join(base, 'att'), join(base, 'trash'), {} as never, () => DICTS.en, () => 0, sink as never)
   })
   afterEach(() => rmSync(base, { recursive: true, force: true }))
@@ -94,5 +99,40 @@ describe('pull requests of a branch', () => {
     expect((await remoteBranches(clone)).sort()).toEqual(['dev', 'main'])
     run(clone, 'switch', 'dev')
     expect(await baseBranch(clone, 'dev')).toBe('main')
+  })
+  it('follows an open one, and tells when its checks fail or it can be merged', async () => {
+    store.updateFeature({ ...store.getFeature('f')!, prUrl: pr('open').url })
+    const look = async (answer: PullRequestStatus | null) => {
+      status.mockResolvedValue(answer)
+      await manager.refreshPullRequests()
+    }
+    await look(pr('open', { pending: 1 }))
+    await look(pr('open', { pending: 1, failed: 1 }))
+    expect(told).toEqual(['ciFailed'])
+    await look(pr('open', { pending: 1 }))
+    await look(null)
+    expect(manager.getState().features[0].pr?.checks.pending).toBe(1)
+    await look(pr('open', { passed: 2 }))
+    expect(told).toEqual(['ciFailed', 'prReady'])
+    // Nothing is running any more: not asked again at once.
+    const asked = status.mock.calls.length
+    await look(pr('open', { passed: 2 }))
+    expect(status).toHaveBeenCalledTimes(asked)
+  })
+
+  it('hands the logs of the failing checks to the agent', async () => {
+    failedChecks.mockResolvedValue([{ name: 'test', url: 'https://ci/1', log: 'expected 1 to be 2' }])
+    await manager.fixChecks('f')
+    const sent = store.listEvents('f').map((e) => e.event).find((e) => e.kind === 'user') as { text: string; files: unknown[] }
+    expect(sent.text).toContain('test')
+    expect(sent.files).toHaveLength(1)
+    const logs = readdirSync(join(base, 'att'), { recursive: true, encoding: 'utf8' }).map((f) => join(base, 'att', f)).filter((f) => f.endsWith('.log'))
+    expect(logs).toHaveLength(1)
+    expect(existsSync(logs[0]) && readFileSync(logs[0], 'utf8')).toContain('expected 1 to be 2')
+  })
+
+  it('says so when no check fails', async () => {
+    failedChecks.mockResolvedValue([])
+    await expect(manager.fixChecks('f')).rejects.toThrow(DICTS.en.errors.noFailedCheck)
   })
 })

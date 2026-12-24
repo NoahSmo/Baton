@@ -22,7 +22,8 @@ import {
   parseWorktrees,
   push,
   strayWorktrees,
-  switchBranch
+  switchBranch,
+  worktreeFiles
 } from '../src/main/git'
 
 describe('parseStatus', () => {
@@ -351,5 +352,17 @@ describe('history of a real repository', () => {
     const [edit] = (await gitLog(dir, 20)).commits.filter((c) => c.subject === 'edit a')
     await expect(commitOp(dir, edit.hash, 'cherry-pick')).rejects.toThrow()
     expect(() => sh('rev-parse', '--verify', 'CHERRY_PICK_HEAD')).toThrow()
+  })
+})
+
+describe('worktreeFiles', () => {
+  it('lists tracked and new files, not the ignored ones', async () => {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), 'baton-files-')))
+    execFileSync('git', ['init', '-b', 'main'], { cwd: repo, stdio: 'pipe' })
+    writeFileSync(join(repo, '.gitignore'), 'out\n')
+    for (const name of ['é a.ts', 'new.ts', 'out']) writeFileSync(join(repo, name), '')
+    execFileSync('git', ['add', 'é a.ts'], { cwd: repo, stdio: 'pipe' })
+    expect((await worktreeFiles(repo)).map((f) => f.normalize('NFC')).sort()).toEqual(['.gitignore', 'new.ts', 'é a.ts'])
+    rmSync(repo, { recursive: true, force: true })
   })
 })

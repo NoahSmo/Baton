@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { ContextUsage } from '../shared/context'
-import { AGENT_EFFORTS, AGENT_MODELS, DEFAULT_AGENT_MODEL, DEFAULT_QA, PROJECT_COLORS, type AgentEffort, type AgentModel, type Feature, type LaunchCommand, type LinearLabel, type LinearProjectLink, type Project, type QaConfig, type QaRun, type PromptTemplate, type StoredEvent, type TurnCost, type UiEvent } from '../shared/types'
+import { messageMatcher } from '../shared/messageSearch'
+import { AGENT_EFFORTS, AGENT_MODELS, DEFAULT_AGENT_MODEL, DEFAULT_QA, PROJECT_COLORS, type AgentEffort, type AgentModel, type Feature, type LaunchCommand, type LinearLabel, type LinearProjectLink, type MessageHit, type Project, type QaConfig, type QaRun, type PromptTemplate, type StoredEvent, type TurnCost, type UiEvent } from '../shared/types'
 
 type Row = Record<string, unknown>
 
@@ -101,6 +102,13 @@ function toFeature(r: Row): Feature {
   }
 }
 
+/** Free space below which shrinking the file is not worth the wait. */
+const MIN_RECLAIMED_BYTES = 1024 * 1024
+
+/** Results of a search across conversations, in all and from one agent. */
+const MAX_HITS = 60
+const MAX_HITS_PER_AGENT = 5
+
 export class Store {
   private db: DatabaseSync
 
@@ -178,6 +186,24 @@ export class Store {
     ])
     this.addColumns('projects', ['color TEXT', 'linear_label_id TEXT', 'linear_label_name TEXT', 'linear_labels TEXT', 'linear_projects TEXT', 'commands TEXT', 'templates TEXT', 'worktrees INTEGER', 'qa TEXT', 'image TEXT', 'account_ids TEXT', 'pull_branch TEXT', 'connectors INTEGER'])
     if (!countedBefore) this.recoverCompactionCosts()
+    this.tidy()
+  }
+
+  /** Drops the usage reports earlier versions kept at every request, and gives the disk back the space deleted agents left. */
+  private tidy(): void {
+    const pragma = (name: string) => Number((this.db.prepare(`PRAGMA ${name}`).get() as Row)[name])
+    try {
+      if (pragma('user_version') < 1) {
+        this.db.exec(`
+          DELETE FROM events WHERE json_extract(payload, '$.kind') = 'rate_limit' AND json_extract(payload, '$.status') = 'allowed';
+          PRAGMA user_version = 1;
+        `)
+      }
+      const free = pragma('freelist_count')
+      if (free * pragma('page_size') > MIN_RECLAIMED_BYTES && free > pragma('page_count') / 4) this.db.exec('VACUUM')
+    } catch {
+      // Busy, or no room for the copy a VACUUM makes: next start will do.
+    }
   }
 
   /**
@@ -411,6 +437,30 @@ export class Store {
       at: r.at as number,
       event: JSON.parse(r.payload as string) as UiEvent
     }))
+  }
+
+  /** Messages of every conversation holding a text, newest first; only a few from each, so one agent does not hide the others. */
+  searchMessages(query: string): MessageHit[] {
+    const match = messageMatcher(query)
+    const perAgent = new Map<string, number>()
+    const hits: MessageHit[] = []
+    const rows = this.db
+      .prepare(
+        `SELECT seq, feature_id, at, json_extract(payload, '$.kind') AS kind, json_extract(payload, '$.text') AS text FROM events
+         WHERE json_extract(payload, '$.kind') IN ('user', 'assistant_text') AND feature_id IN (SELECT id FROM features)
+         ORDER BY seq DESC`
+      )
+      .iterate() as Iterable<Row>
+    for (const r of rows) {
+      const featureId = r.feature_id as string
+      const count = perAgent.get(featureId) ?? 0
+      const snippet = count < MAX_HITS_PER_AGENT && typeof r.text === 'string' ? match(r.text) : null
+      if (!snippet) continue
+      perAgent.set(featureId, count + 1)
+      hits.push({ featureId, seq: r.seq as number, at: r.at as number, from: r.kind === 'user' ? 'user' : 'assistant', ...snippet })
+      if (hits.length >= MAX_HITS) break
+    }
+    return hits
   }
 
   listQaRuns(): QaRun[] {

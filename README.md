@@ -83,11 +83,12 @@ On Linux, use `Ctrl` instead of `⌘`. Settings lists every shortcut.
 - **Your models, your presets**: set the model, effort and permissions per agent, and save combinations you reuse.
 - **Several Claude accounts**: assign projects to accounts, and let agents switch when one reaches its limit.
 - **Your Claude Code setup**: settings, `CLAUDE.md`, plugins, hooks, MCP servers and slash commands all work. Any conversation can move to the Claude Code CLI and back.
+- **Find anything**: `⌘K` for agents and actions, `⌘⇧K` to search every conversation (`Ctrl` on Linux).
 
 ### Review and ship
 
-- **Diffs and an editor** next to the conversation, for everything uncommitted or just the last turn.
-- **Pull requests** on GitHub and GitLab, worded by Claude: follow the checks and merge from the app. Needs [`gh`](https://cli.github.com) or [`glab`](https://gitlab.com/gitlab-org/cli).
+- **Diffs and an editor** next to the conversation, for everything uncommitted or just the last turn. File names in the conversation open at the right line.
+- **Pull requests** on GitHub and GitLab, worded by Claude: see the checks next to each agent, hand a failing CI to the agent, and merge from the app. Needs [`gh`](https://cli.github.com) or [`glab`](https://gitlab.com/gitlab-org/cli).
 - **Conflicts caught before you push**: Claude resolves them, and nothing is committed until you accept.
 - **Terminals, launch commands and automatic tests** that run in the agent's worktree.
 
@@ -101,7 +102,7 @@ Connect [Linear or Sentry](docs/integrations.md) and launch an agent straight fr
 
 ### Make it yours
 
-Twelve themes, a color editor for your own, four app icons, and an interface in English and French.
+Twelve themes, a color editor for your own, four app icons, ready-made prompts for one project or all of them, and an interface in English and French.
 
 ## Privacy
 
