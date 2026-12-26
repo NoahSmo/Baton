@@ -115,6 +115,8 @@ export interface ManagerSink {
   usageWarning(warning: UsageWarning | null): void
   /** What the agents last reported of each usage window; empty once the limit lifted. */
   usageWindows(windows: UsageWindow[]): void
+  /** A turn ended: what the account has used has moved. */
+  usageSpent(): void
   /** The usage limit reset: these agents were stopped by it and may need a thread to carry on. */
   limitLifted(stopped: Feature[]): void
 }
@@ -1100,6 +1102,7 @@ export class Manager {
     if (event.kind === 'result') {
       patch.costUsd = feature.costUsd + event.turnCostUsd
       this.inflight.delete(featureId)
+      this.sink.usageSpent()
       // Kept at every turn's end, while the process is sure to be up, for when it no longer is.
       void this.contextUsage(featureId).catch(() => {})
       void this.detectPullRequest(featureId)

@@ -72,7 +72,7 @@ import { draftHandoff } from './handoff'
 import { baseBranch, draftPullRequest, pullRequestSupport } from './pullRequest'
 import { LinearClient } from './linear'
 import { parseSentryTarget } from '../shared/sentry'
-import { isCurrent, mergeWindows } from '../shared/usageWindows'
+import { isCurrent, mergeWindows, throttled } from '../shared/usageWindows'
 import { SentryClient, type SentryAccess } from './sentry'
 import { initCrashReporting, normalizeCrashReporting } from './crashReporting'
 import { Manager } from './manager'
@@ -255,6 +255,8 @@ function setUsageWindows(windows: UsageWindow[]): void {
 }
 
 const USAGE_POLL_MS = 2 * 60_000
+/** Several agents can finish together: the account is not asked for each. */
+const USAGE_REFRESH_MS = 15_000
 
 async function pollUsage(): Promise<void> {
   const fresh = await fetchClaudeUsage()
@@ -262,6 +264,8 @@ async function pollUsage(): Promise<void> {
   polledWindows = fresh
   setUsageWindows(reportedWindows)
 }
+
+const refreshUsage = throttled(() => void pollUsage(), USAGE_REFRESH_MS)
 
 /** Shown even with the window in front: the next agents started could hit the limit. */
 function warnUsage(warning: UsageWarning | null): void {
@@ -1155,6 +1159,7 @@ void app.whenReady().then(() => {
     pullRequest: notify,
     usageWarning: warnUsage,
     usageWindows: setUsageWindows,
+    usageSpent: refreshUsage,
     limitLifted: (stopped) => void continueLimited(stopped)
   })
   const storedIcon = readSettings().appIcon as AppIcon
