@@ -12,6 +12,7 @@ import { byServer, type ContextUsage } from '../shared/context'
 import { localCommandOutput, type SlashCommandInfo } from '../shared/slashCommands'
 import type { AgentEffort, AgentModel, BackgroundTask, ImageInput, PermissionDecision, PermissionMode, TurnStats, UiEvent } from '../shared/types'
 import { claudeEnv, configDirOf } from './claudeAccount'
+import { guruServer, type CreateAgents } from './splitWork'
 import { agentExtras, getTokenSaver } from './tokenSaver'
 
 const MAX_TOOL_RESULT_CHARS = 20_000
@@ -41,6 +42,8 @@ export interface AgentOptions {
   account: string | null
   /** Whether the claude.ai connectors are loaded; on when omitted. */
   connectors?: boolean
+  /** Lets the agent hand tasks to new agents; it cannot when omitted. */
+  createAgents?: CreateAgents
   emit(out: AgentOutput): void
 }
 
@@ -303,6 +306,7 @@ export class AgentSession {
         systemPrompt: { type: 'preset', preset: 'claude_code', ...(extras.appendSystemPrompt ? { append: extras.appendSystemPrompt } : {}) },
         settingSources: ['user', 'project', 'local'],
         ...(extras.settings ? { settings: extras.settings } : {}),
+        ...(this.opts.createAgents ? { mcpServers: guruServer(this.opts.createAgents) } : {}),
         canUseTool: (toolName, input, { suggestions, decisionReason, signal }) =>
           this.askPermission(toolName, input, suggestions, decisionReason, signal)
       }

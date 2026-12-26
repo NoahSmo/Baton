@@ -1,5 +1,6 @@
 import { isLoginError } from '../../shared/accounts'
 import type { Dict, Lang } from '../../shared/i18n'
+import { agentTasks } from '../../shared/splitWork'
 import { formatReset } from '../../shared/time'
 import type { FileRef, ImageRef, Notice, Question, StoredEvent, TurnStats } from '../../shared/types'
 
@@ -72,6 +73,8 @@ function noticeText(notice: Notice, t: Dict): string {
       return t.notice.accountSwitched(notice.from, notice.to, notice.resumed)
     case 'turn_paused':
       return t.notice.turnPaused(notice.tokens, notice.requests)
+    case 'agents_created':
+      return t.notice.agentsCreated(notice.titles)
   }
 }
 
@@ -154,8 +157,8 @@ export function buildTranscript(events: StoredEvent[], t: Dict, lang: Lang): Tra
         items.push({ type: 'note', seq, tone: 'error', text: ev.message })
         break
       case 'notice':
-        // Notices mark a turn cut short by the app closing.
-        orphanOpenTools()
+        // Notices mark a turn cut short by the app closing, but for this one, written while its call runs.
+        if (ev.notice?.code !== 'agents_created') orphanOpenTools()
         items.push({
           type: 'note',
           seq,
@@ -170,7 +173,9 @@ export function buildTranscript(events: StoredEvent[], t: Dict, lang: Lang): Tra
 }
 
 /** One-line description of what a tool call is about. */
-export function toolSummary(input: Record<string, unknown>): string {
+export function toolSummary(input: Record<string, unknown>, toolName = ''): string {
+  const tasks = agentTasks(toolName, input)
+  if (tasks.length) return tasks.map((task) => task.title).join(', ')
   for (const key of ['file_path', 'command', 'pattern', 'url', 'query', 'description', 'path', 'skill']) {
     const value = input[key]
     if (typeof value === 'string' && value) return value.split('\n')[0]

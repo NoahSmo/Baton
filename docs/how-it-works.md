@@ -8,6 +8,15 @@
 - Worktrees can be turned off per project. Every agent then edits the project folder itself.
 - Agents run through the Claude Agent SDK with your Claude Code settings, `CLAUDE.md` files, plugins, hooks and MCP servers. All of it is sent with every request, so a lean `~/.claude` makes every agent cheaper.
 
+## Splitting work between agents
+
+- Ask an agent for several independent things and it can keep one and create a new agent for each of the others, up to 8 at a time. You can also ask for it: "split this between agents".
+- It asks before creating them, with the prompt of each, unless its permission mode lets everything through.
+- Each new agent takes the model, effort and permissions of the one that created it, on its own branch cut from the project's base branch. It does not see the first conversation, its attachments or its changes.
+- The cap on agents at once still applies: past it, the new agents are queued.
+- Agents created this way cannot create others, and projects without worktrees do not have the feature.
+- Turn it off with **Settings › Agents › Let agents create agents**. A running agent keeps the tool in its list until it restarts, but can no longer use it.
+
 ## Cleaning up
 
 - **Deleting an agent** removes its worktree and keeps its branch. Uncommitted changes go to the trash for 7 days and can be restored from Settings.

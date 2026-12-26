@@ -52,6 +52,7 @@ import {
 import { DEFAULT_ACCOUNT, isLoginError, projectAccountKeys } from '../shared/accounts'
 import { parseAgentSettings } from '../shared/agentSettings'
 import { pullRequestEvent, type PullRequestEvent } from '../shared/pullRequest'
+import type { AgentTask } from '../shared/splitWork'
 import { sanitizeTemplates } from '../shared/templates'
 import { AgentSession, type AgentOutput } from './agent'
 import { removeAttachments, saveFiles, saveImages, withFiles } from './attachments'
@@ -524,7 +525,8 @@ export class Manager {
     await abortMerge(this.featureRoot(featureId))
   }
 
-  async createFeature(input: CreateFeatureInput): Promise<Feature> {
+  /** `parentId`: the agent creating this one, when it is not the user. */
+  async createFeature(input: CreateFeatureInput, parentId: string | null = null): Promise<Feature> {
     const project = this.store.getProject(input.projectId)
     if (!project) throw new Error(this.t().errors.unknownProject)
     const title = input.title.trim()
@@ -541,7 +543,45 @@ export class Manager {
           project.pullBranch
         )
       : await this.inPlace(project)
-    return this.register(project, worktree, input)
+    return this.register(project, worktree, input, parentId)
+  }
+
+  /** Whether agents may hand part of their work to new agents. */
+  splitWork = true
+
+  /**
+   * Whether this agent may create others. One that was created that way may not, or a
+   * request could multiply without end; and without worktrees they would all edit the same files.
+   */
+  private canSplit(feature: Feature): boolean {
+    return this.splitWork && !feature.parentId && Boolean(this.store.getProject(feature.projectId)?.worktrees)
+  }
+
+  /** Creates an agent per task, set up like the one asking, and tells it what became of each. */
+  private async createAgentsFrom(featureId: string, tasks: AgentTask[], signal?: AbortSignal): Promise<string> {
+    // The setting or the project may have changed since the process started.
+    if (!this.canSplit(this.mustGet(featureId))) throw new Error('Creating agents is turned off here: do the work yourself.')
+    const created: Feature[] = []
+    const lines: string[] = []
+    // One at a time: git locks the repository while it adds a worktree.
+    for (const { title, prompt } of tasks) {
+      if (signal?.aborted) {
+        lines.push(`- "${title}": not created, the user stopped the turn.`)
+        continue
+      }
+      try {
+        const { projectId, permissionMode, agentModel, agentEffort } = this.mustGet(featureId)
+        const agent = await this.createFeature({ projectId, title, prompt, permissionMode, agentModel, agentEffort }, featureId)
+        created.push(agent)
+        lines.push(`- "${title}": ${agent.status === 'queued' ? 'queued, starts when a slot frees up' : 'started'}, on branch ${agent.branch}.`)
+      } catch (err) {
+        lines.push(`- "${title}": not created (${err instanceof Error ? err.message : String(err)}).`)
+      }
+    }
+    if (created.length) this.record(featureId, { kind: 'notice', notice: { code: 'agents_created', titles: created.map((f) => f.title) } })
+    const text = lines.join('\n')
+    if (!created.length) throw new Error(text)
+    return text
   }
 
   /** The project folder itself, on whatever branch it is on; no branch at all outside a repository. */
@@ -555,7 +595,7 @@ export class Manager {
   }
 
   /** Records a feature whose worktree exists, and sends its first message. */
-  private register(project: Project, worktree: Worktree, input: CreateFeatureInput): Feature {
+  private register(project: Project, worktree: Worktree, input: CreateFeatureInput, parentId: string | null = null): Feature {
     const issue = input.linearIssue
     const now = Date.now()
     const feature: Feature = {
@@ -580,6 +620,7 @@ export class Manager {
       queuePosition: null,
       prUrl: null,
       turnBase: null,
+      parentId,
       createdAt: now,
       updatedAt: now
     }
@@ -1025,6 +1066,7 @@ export class Manager {
         sessionId: feature.sessionId,
         account: feature.accountId,
         connectors: this.store.getProject(feature.projectId)?.connectors ?? true,
+        ...(this.canSplit(feature) ? { createAgents: (tasks, signal) => this.createAgentsFrom(feature.id, tasks, signal) } : {}),
         emit: (out) => !this.retired.has(session!) && this.onAgentOutput(feature.id, out)
       })
       this.sessions.set(feature.id, session)

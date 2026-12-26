@@ -37,6 +37,7 @@ import { statusText } from './Sidebar'
 import { PermissionCard } from './PermissionCard'
 import { attachTerminal, closeTerminal, fitTerminal, openTerminal, useCliTab, type TerminalTab } from './terminalStore'
 import { DEFAULT_ACCOUNT } from '../../shared/accounts'
+import { agentTasks } from '../../shared/splitWork'
 import { TemplateChips } from './TemplatesDialog'
 import { buildTranscript, followUp, groupTools, toolState, toolSummary, type Block, type Item, type ToolItem, type Todo } from './transcript'
 import { toMessageAttachments, useAttachments } from './useAttachments'
@@ -685,21 +686,22 @@ function TranscriptItem({
           <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN}>{item.text}</Markdown>
         </div>
       )
-    case 'tool':
+    case 'tool': {
+      const tasks = agentTasks(item.name, item.input)
       return (
         <details
           className={`tool${item.result?.isError ? ' failed' : ''}`}
           onContextMenu={(e) =>
             copyMenu(e, [
-              { label: 'input', text: toolSummary(item.input) || JSON.stringify(item.input, null, 2) },
+              { label: 'input', text: toolSummary(item.input, item.name) || JSON.stringify(item.input, null, 2) },
               { label: 'output', text: item.result?.content ?? '' }
             ])
           }
         >
           <summary>
             <ToolGlyph tool={item} />
-            <span className="tool-name">{item.name}</span>
-            <FileText className="tool-summary" text={toolSummary(item.input)} />
+            <span className="tool-name">{tasks.length ? t.permission.createAgents(tasks.length) : item.name}</span>
+            <FileText className="tool-summary" text={toolSummary(item.input, item.name)} />
             {!item.result && <span className="tool-state">{item.orphaned ? t.feature.noResult : t.feature.running}</span>}
             {item.result?.isError && <span className="tool-state">{t.feature.failed}</span>}
           </summary>
@@ -707,6 +709,7 @@ function TranscriptItem({
           {item.result && <pre className="tool-result">{item.result.content || t.feature.noOutput}</pre>}
         </details>
       )
+    }
     case 'permission':
       return <PermissionCard item={item} onRespond={(decision) => onRespond(item.requestId, decision)} />
     case 'turn_end':

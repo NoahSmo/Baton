@@ -221,6 +221,8 @@ const en = {
     maxRunningHint: 'Agents allowed to run at the same time; the others wait in line. ∞ for no limit.',
     autoRemoveMerged: 'Delete agents once merged',
     autoRemoveMergedHint: 'An agent whose branch has landed on a trunk is deleted with its worktree after an hour of inactivity. Leave off if you keep working on a branch after merging it.',
+    splitWork: 'Let agents create agents',
+    splitWorkHint: 'Asked for several independent things, an agent keeps one and starts a new agent for each of the others, on its own branch. It asks first, unless its permissions let everything through. Needs a project with worktrees.',
     removeWorktreeOnArchive: 'Remove the worktree when archiving',
     removeWorktreeOnArchiveHint: 'Archiving an agent deletes its worktree to free disk space. The branch and uncommitted changes are kept, and the worktree is made again when you unarchive.',
     autoContinue: 'Continue when the limit resets',
@@ -499,6 +501,8 @@ const en = {
     question: 'Question',
     plan: 'Proposed plan',
     approvePlan: 'Approve plan',
+    createAgents: (n: number) => (n === 1 ? 'New agent' : `${n} new agents`),
+    createAgentsAsk: (n: number) => (n === 1 ? 'Create an agent for this task?' : `Create ${n} agents to split the work?`),
     answered: 'answered',
     allowed: 'allowed',
     denied: 'denied',
@@ -512,6 +516,7 @@ const en = {
     turnPaused: (tokens: number, requests: number) =>
       `Paused: this turn has sent ${mTokens(tokens)} tokens over ${requests} requests, past the budget of a turn. Carry on, or give a narrower instruction.`,
     resume: 'Carry on',
+    agentsCreated: (titles: string[]) => `${titles.length === 1 ? 'Agent created' : `${titles.length} agents created`}: ${titles.join(', ')}.`,
     linearMoved: (identifier: string, state: string) => `Linear: ${identifier} moved to ${state}.`,
     linearFailed: (identifier: string, reason: string) => `Linear: could not update ${identifier} (${reason}).`,
     limitReached: (time?: string, type?: string) =>
@@ -1284,6 +1289,8 @@ const fr: Dict = {
     maxRunningHint: "Agents autorisés à tourner en même temps ; les autres attendent leur tour. ∞ pour aucune limite.",
     autoRemoveMerged: 'Supprimer les agents mergés',
     autoRemoveMergedHint: "Un agent dont la branche a atterri sur une branche principale est supprimé avec son worktree après une heure d'inactivité. Laisse désactivé si tu continues à travailler sur une branche après l'avoir mergée.",
+    splitWork: 'Laisser les agents créer des agents',
+    splitWorkHint: "Quand tu demandes plusieurs choses indépendantes, l'agent en garde une et lance un nouvel agent pour chacune des autres, sur sa propre branche. Il demande d'abord, sauf si ses permissions laissent tout passer. Le projet doit utiliser les worktrees.",
     removeWorktreeOnArchive: "Supprimer le worktree à l'archivage",
     removeWorktreeOnArchiveHint: "Archiver un agent supprime son worktree pour libérer de la place. La branche et les changements non commités sont conservés, et le worktree est recréé au désarchivage.",
     autoContinue: 'Reprendre au reset de la limite',
@@ -1561,6 +1568,8 @@ const fr: Dict = {
     question: 'Question',
     plan: 'Plan proposé',
     approvePlan: 'Approuver le plan',
+    createAgents: (n) => (n === 1 ? 'Nouvel agent' : `${n} nouveaux agents`),
+    createAgentsAsk: (n) => (n === 1 ? 'Créer un agent pour cette tâche ?' : `Créer ${n} agents pour répartir le travail ?`),
     answered: 'répondue',
     allowed: 'autorisé',
     denied: 'refusé',
@@ -1574,6 +1583,7 @@ const fr: Dict = {
     turnPaused: (tokens, requests) =>
       `En pause : ce tour a envoyé ${mTokens(tokens)} tokens en ${requests} requêtes, au-delà du budget d'un tour. Continue, ou donne une consigne plus précise.`,
     resume: 'Continuer',
+    agentsCreated: (titles) => `${titles.length === 1 ? 'Agent créé' : `${titles.length} agents créés`} : ${titles.join(', ')}.`,
     linearMoved: (identifier, state) => `Linear : ${identifier} passée en ${state}.`,
     linearFailed: (identifier, reason) => `Linear : impossible de mettre à jour ${identifier} (${reason}).`,
     limitReached: (time, type) =>

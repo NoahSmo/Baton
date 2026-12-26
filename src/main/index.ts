@@ -822,6 +822,11 @@ function registerIpc(): void {
     autoRemoveMerged = enabled === true
     writeSettings({ autoRemoveMerged })
   })
+  ipcMain.handle('settings:splitWork', () => manager.splitWork)
+  ipcMain.handle('settings:setSplitWork', (_e, enabled: boolean) => {
+    manager.splitWork = enabled === true
+    writeSettings({ splitWork: manager.splitWork })
+  })
   ipcMain.handle('settings:removeWorktreeOnArchive', () => removeWorktreeOnArchive)
   ipcMain.handle('settings:setRemoveWorktreeOnArchive', (_e, enabled: boolean) => {
     removeWorktreeOnArchive = enabled === true
@@ -1165,6 +1170,8 @@ void app.whenReady().then(() => {
     usageSpent: refreshUsage,
     limitLifted: (stopped) => void continueLimited(stopped)
   })
+  manager.splitWork = readSettings().splitWork !== false
+  manager.removeWorktreeOnArchive = removeWorktreeOnArchive
   const storedIcon = readSettings().appIcon as AppIcon
   applyAppIcon(APP_ICONS.includes(storedIcon) ? storedIcon : APP_ICONS[0], true)
   registerIpc()
