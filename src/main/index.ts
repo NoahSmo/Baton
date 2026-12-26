@@ -23,6 +23,8 @@ import {
   APP_ICONS,
   APP_NAME,
   APP_SLUG,
+  LEGACY_SLUG,
+  LEGACY_USER_DATA_NAME,
   DEFAULT_MAX_RUNNING,
   USER_DATA_NAME,
   type AgentEffort,
@@ -98,6 +100,7 @@ import {
   updateDir,
   upgradeWithBrew
 } from './updater'
+import { namedFolder } from './legacyPaths'
 import { Store } from './store'
 import { Terminals } from './terminals'
 
@@ -122,7 +125,7 @@ function adoptShellPath(): void {
 
 if (app.isPackaged) adoptShellPath()
 
-const dataDir = process.env.BATON_DATA_DIR ?? join(homedir(), `.${APP_SLUG}`)
+const dataDir = process.env.GURU_DATA_DIR ?? process.env.BATON_DATA_DIR ?? namedFolder(homedir(), `.${APP_SLUG}`, `.${LEGACY_SLUG}`)
 
 const linearKey = new SecretFile(join(dataDir, 'linear.key'))
 const sentryKey = new SecretFile(join(dataDir, 'sentry.key'))
@@ -208,7 +211,7 @@ function applyAppIcon(next: AppIcon, initial = false): void {
     // Starting with the default icon leaves the installed entry alone.
     if (app.isPackaged && !(initial && next === APP_ICONS[0])) {
       try {
-        setLinuxDesktopIcon(iconFile(next), next, { home: homedir(), slug: APP_SLUG, store: join(dataDir, 'app-icons') })
+        setLinuxDesktopIcon(iconFile(next), next, { home: homedir(), slug: APP_SLUG, legacySlug: LEGACY_SLUG, store: join(dataDir, 'app-icons') })
       } catch (err) {
         console.error('app icon: could not update the desktop entry', err)
       }
@@ -1127,7 +1130,7 @@ function registerIpc(): void {
 
 app.setName(APP_NAME)
 // setName would move the browser storage to a new folder and leave the old one behind.
-app.setPath('userData', join(app.getPath('appData'), USER_DATA_NAME))
+app.setPath('userData', namedFolder(app.getPath('appData'), USER_DATA_NAME, LEGACY_USER_DATA_NAME))
 
 void app.whenReady().then(() => {
   mkdirSync(dataDir, { recursive: true })

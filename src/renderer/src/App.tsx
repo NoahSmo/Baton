@@ -347,7 +347,7 @@ export function App() {
     setQuery('')
     setStatusFilter([])
     if (compact ? !navOpen : !sidebarShown) toggleNav()
-    setTimeout(() => window.dispatchEvent(new CustomEvent('baton:rename', { detail: target.id })), 50)
+    setTimeout(() => window.dispatchEvent(new CustomEvent('guru:rename', { detail: target.id })), 50)
   }
 
   // The main process decides whether a notification is worth it, and needs to know what is on screen.
@@ -417,13 +417,13 @@ export function App() {
           return
         }
         case 'ship':
-          if (ctx.feature && !ctx.boardShown) run(() => window.dispatchEvent(new Event('baton:ship')))
+          if (ctx.feature && !ctx.boardShown) run(() => window.dispatchEvent(new Event('guru:ship')))
           return
         case 'searchSidebar':
-          if (ctx.project && !ctx.boardShown) run(() => window.dispatchEvent(new Event('baton:search-sidebar')))
+          if (ctx.project && !ctx.boardShown) run(() => window.dispatchEvent(new Event('guru:search-sidebar')))
           return
         case 'searchConversation':
-          if (ctx.feature && !ctx.boardShown) run(() => window.dispatchEvent(new Event('baton:find')))
+          if (ctx.feature && !ctx.boardShown) run(() => window.dispatchEvent(new Event('guru:find')))
           return
       }
     }
@@ -455,8 +455,8 @@ export function App() {
     if (features.some((f) => f.status === 'waiting')) command('waiting', t.palette.waiting, shortcutLabel('nextWaiting', IS_MAC), goToNextWaiting)
     if (feature && !boardShown) command('editor', t.palette.editor, shortcutLabel('toggleEditor', IS_MAC), () => toggleEditor(feature.id))
     if (project && !boardShown) command('terminal', t.palette.terminal, '⌃`', () => setTerminalOpen((open) => !open))
-    if (feature && !boardShown && canShip(feature, git)) command('ship', t.palette.ship, shortcutLabel('ship', IS_MAC), () => window.dispatchEvent(new Event('baton:ship')))
-    if (feature?.prUrl && !boardShown) command('merge', t.palette.merge, null, () => window.dispatchEvent(new Event('baton:merge')))
+    if (feature && !boardShown && canShip(feature, git)) command('ship', t.palette.ship, shortcutLabel('ship', IS_MAC), () => window.dispatchEvent(new Event('guru:ship')))
+    if (feature?.prUrl && !boardShown) command('merge', t.palette.merge, null, () => window.dispatchEvent(new Event('guru:merge')))
     command('messages', t.palette.messages, shortcutLabel('searchMessages', IS_MAC), () => setDialog({ kind: 'messages', query: '' }))
     if (feature && !boardShown) {
       const { id, title, archived, status } = feature

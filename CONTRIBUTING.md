@@ -16,7 +16,7 @@ The renderer reloads on save; restart `npm run dev` after changing anything unde
 
 ## Project layout
 
-The code calls an agent and its branch a *feature*. *Baton*, the app's former name, remains in the repository, package, data folder and environment variables.
+The code calls an agent and its branch a *feature*. *Baton*, the app's former name, remains only for installs from that time: their data folder and profile, the `BATON_*` environment variables, the `baton` command and the release assets their updater looks for.
 
 | Path | Role |
 |---|---|

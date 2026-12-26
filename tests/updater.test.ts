@@ -117,6 +117,7 @@ describe('detectInstallMode', () => {
   it('tells the Linux install kinds apart', () => {
     const linux = { platform: 'linux' as const }
     expect(detectInstallMode(env({ ...linux, execPath: '/home/me/.local/share/baton/baton' })).mode).toBe('linux-user')
+    expect(detectInstallMode(env({ ...linux, execPath: '/home/me/.local/share/guru/guru' })).mode).toBe('linux-user')
     expect(detectInstallMode(env({ ...linux, execPath: '/opt/Guru/baton' }))).toEqual({ mode: 'linux-pkg', packager: 'deb' })
     expect(detectInstallMode(env({ ...linux, execPath: '/opt/Guru/baton', has: (p) => p !== 'apt-get' })).packager).toBe('rpm')
     expect(detectInstallMode(env({ ...linux, execPath: '/opt/Guru/baton', has: () => false })).mode).toBe('manual')

@@ -615,7 +615,7 @@ export class Manager {
       })
     }
     const worktree = await createWorktree(project.path, this.projectWorktrees(project), slugify(title), undefined, source.branch, project.pullBranch)
-    const carry = await mkdtemp(join(tmpdir(), 'baton-carry-'))
+    const carry = await mkdtemp(join(tmpdir(), 'guru-carry-'))
     try {
       if (await captureChanges(source.worktreePath, carry)) await applyChanges(carry, worktree.path)
     } catch {
@@ -919,7 +919,7 @@ export class Manager {
     const failed = await failedChecks(worktreePath, branch)
     if (!failed.length) throw new Error(this.t().errors.noFailedCheck)
     // As a document: the agent reads what it needs of it, and the conversation stays readable.
-    const dir = await mkdtemp(join(tmpdir(), 'baton-ci-'))
+    const dir = await mkdtemp(join(tmpdir(), 'guru-ci-'))
     try {
       const file = join(dir, 'ci.log')
       await writeFile(file, failed.map((c) => `===== ${c.name} =====\n${c.url}\n\n${c.log || '(no log available)'}\n`).join('\n'))

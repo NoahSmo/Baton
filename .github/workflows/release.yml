@@ -177,9 +177,21 @@ jobs:
           fi
           sha256=$(sha256sum "artifacts/Guru-$VERSION.zip" | cut -d' ' -f1)
           git clone "https://x-access-token:$TAP_TOKEN@github.com/NoahSmo/homebrew-tap.git" tap
-          node scripts/bump-cask.mjs tap/Casks/baton.rb "$VERSION" "$sha256"
+          # The first release since the rename moves the cask; Homebrew follows cask_renames.json.
+          if [ -f tap/Casks/baton.rb ]; then
+            git -C tap mv Casks/baton.rb Casks/guru.rb
+            sed -i \
+              -e 's/^cask "baton" do/cask "guru" do/' \
+              -e 's#NoahSmo/Baton#NoahSmo/Guru#g' \
+              -e 's/uninstall quit: "com.noahsmo.baton"/uninstall quit: ["com.noahsmo.guru", "com.noahsmo.baton"]/' \
+              -e 's#^\( *\)"~/Library/Application Support/Guru",#&\n\1"~/Library/Preferences/com.noahsmo.guru.plist",\n\1"~/Library/Saved Application State/com.noahsmo.guru.savedState",#' \
+              tap/Casks/guru.rb
+            echo '{ "baton": "guru" }' > tap/cask_renames.json
+          fi
+          node scripts/bump-cask.mjs tap/Casks/guru.rb "$VERSION" "$sha256"
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "guru $VERSION"
+          git add -A
+          git commit -m "guru $VERSION"
           git push

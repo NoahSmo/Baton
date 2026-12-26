@@ -385,7 +385,7 @@ export const isObjectId = (ref: string) => /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(
  * built in a throwaway index: the real one, the history and the branch are not touched.
  */
 export async function snapshotTree(root: string): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'baton-snapshot-'))
+  const dir = await mkdtemp(join(tmpdir(), 'guru-snapshot-'))
   const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') }
   const run = async (...args: string[]) => (await exec('git', args, { cwd: root, env, maxBuffer: 16 * 1024 * 1024 })).stdout.trim()
   try {

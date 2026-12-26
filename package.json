@@ -1,14 +1,14 @@
 {
-  "name": "baton",
+  "name": "guru",
   "version": "0.4.0",
   "private": true,
   "description": "Feature-first orchestrator for Claude Code agents",
   "license": "MIT",
   "author": "NoahSmo",
-  "homepage": "https://github.com/NoahSmo/Baton",
+  "homepage": "https://github.com/NoahSmo/Guru",
   "repository": {
     "type": "git",
-    "url": "https://github.com/NoahSmo/Baton.git"
+    "url": "https://github.com/NoahSmo/Guru.git"
   },
   "main": "./out/main/index.js",
   "type": "module",
@@ -24,7 +24,7 @@
     "dist:linux": "electron-vite build && electron-builder --linux deb rpm tar.gz --publish never"
   },
   "build": {
-    "appId": "com.noahsmo.baton",
+    "appId": "com.noahsmo.guru",
     "productName": "Guru",
     "directories": {
       "output": "dist"
@@ -83,15 +83,21 @@
       ],
       "category": "Development",
       "icon": "build/icons",
-      "executableName": "baton",
+      "executableName": "guru",
       "desktop": {
         "entry": {
-          "StartupWMClass": "baton"
+          "StartupWMClass": "guru"
         }
       },
       "maintainer": "NoahSmo <NoahSmo@users.noreply.github.com>",
       "synopsis": "Feature-first orchestrator for Claude Code agents",
-      "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
+      "artifactName": "${productName}-${version}-linux-${arch}.${ext}",
+      "extraFiles": [
+        {
+          "from": "build/linux/baton",
+          "to": "baton"
+        }
+      ]
     },
     "deb": {
       "depends": [
@@ -107,6 +113,11 @@
         "libasound2 | libasound2t64",
         "libgbm1",
         "git"
+      ],
+      "fpm": [
+        "--replaces=baton",
+        "--conflicts=baton",
+        "build/linux/baton-command=/usr/bin/baton"
       ]
     },
     "rpm": {
@@ -123,6 +134,11 @@
         "alsa-lib",
         "mesa-libgbm",
         "git"
+      ],
+      "fpm": [
+        "--replaces=baton",
+        "--conflicts=baton",
+        "build/linux/baton-command=/usr/bin/baton"
       ]
     }
   },

@@ -29,7 +29,7 @@ const MARKDOWN: Components = {
   )
 }
 
-/** An issue read from Baton: its fields, description and comments, without opening Linear. */
+/** An issue read from Guru: its fields, description and comments, without opening Linear. */
 export function IssueDetailDialog({ issue, states, projectName, feature, canStart, onSetState, onSetPriority, onStart, onOpenFeature, onClose }: Props) {
   const t = useT()
   const lang = useLang()

@@ -11,6 +11,7 @@ import {
   APP_SLUG,
   BREW_CASK,
   GITHUB_REPO,
+  LEGACY_SLUG,
   LINUX_INSTALL_COMMAND,
   type UpdateAsset,
   type UpdateInfo,
@@ -69,7 +70,9 @@ export function findOwningBrew(pathEnv = process.env.PATH ?? ''): string | null 
   for (const brew of candidates) {
     if (!existsSync(brew)) continue
     // <prefix>/bin/brew keeps its casks in <prefix>/Caskroom.
-    if (existsSync(join(dirname(dirname(brew)), 'Caskroom', BREW_CASK.split('/').pop()!))) return brew
+    // Homebrew keeps the former cask name until its next update applies the rename.
+    const casks = [BREW_CASK.split('/').pop()!, LEGACY_SLUG]
+    if (casks.some((cask) => existsSync(join(dirname(dirname(brew)), 'Caskroom', cask)))) return brew
   }
   return null
 }
@@ -190,7 +193,7 @@ export function detectInstallMode(env: InstallEnv): { mode: UpdateInstallMode; p
     return env.brew ? { mode: 'brew', packager: 'deb' } : none
   }
   if (env.platform === 'linux') {
-    if (env.execPath.startsWith(join(env.home, '.local', 'share', APP_SLUG))) return { mode: 'linux-user', packager: 'deb' }
+    if ([APP_SLUG, LEGACY_SLUG].some((slug) => env.execPath.startsWith(join(env.home, '.local', 'share', slug, '/')))) return { mode: 'linux-user', packager: 'deb' }
     if (/^\/(usr|opt)\//.test(env.execPath) && env.has('pkexec')) {
       if (env.has('apt-get')) return { mode: 'linux-pkg', packager: 'deb' }
       if (env.has('dnf')) return { mode: 'linux-pkg', packager: 'rpm' }
@@ -270,7 +273,8 @@ export function installScript(mode: UpdateInstallMode, file: string, env: Instal
   const wait = stopOldApp(process.pid)
   if (mode === 'mac-zip') return macSwapScript(process.pid, env.execPath)
   if (mode === 'linux-user') {
-    const dest = join(env.home, '.local', 'share', APP_SLUG)
+    // Where this copy runs from: an install from before the rename stays in its folder.
+    const dest = dirname(env.execPath)
     return [
       wait,
       'set -e',

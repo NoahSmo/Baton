@@ -160,15 +160,15 @@ export function Sidebar({
       search.current?.focus()
       search.current?.select()
     }
-    window.addEventListener('baton:search-sidebar', focus)
-    return () => window.removeEventListener('baton:search-sidebar', focus)
+    window.addEventListener('guru:search-sidebar', focus)
+    return () => window.removeEventListener('guru:search-sidebar', focus)
   }, [])
 
   // So does renaming from the palette.
   useEffect(() => {
     const rename = (e: Event) => setRenamingId((e as CustomEvent<string>).detail)
-    window.addEventListener('baton:rename', rename)
-    return () => window.removeEventListener('baton:rename', rename)
+    window.addEventListener('guru:rename', rename)
+    return () => window.removeEventListener('guru:rename', rename)
   }, [])
 
   function commitRename(feature: Feature, title: string) {

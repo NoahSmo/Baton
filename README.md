@@ -6,8 +6,8 @@
 
 **Run several Claude Code agents at once, without losing track of any of them.**
 
-[![CI](https://github.com/NoahSmo/Baton/actions/workflows/ci.yml/badge.svg)](https://github.com/NoahSmo/Baton/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/NoahSmo/Baton?sort=semver)](https://github.com/NoahSmo/Baton/releases/latest)
+[![CI](https://github.com/NoahSmo/Guru/actions/workflows/ci.yml/badge.svg)](https://github.com/NoahSmo/Guru/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/NoahSmo/Guru?sort=semver)](https://github.com/NoahSmo/Guru/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)
 
@@ -19,7 +19,7 @@
 
 Guru is a desktop app for working with several [Claude Code](https://claude.com/claude-code) agents in parallel. Describe a task and it gets its own agent, branch and git worktree, so agents never step on each other. You see who is working, who is done and who is waiting for you, then review and ship from the same window.
 
-Guru was called Baton until recently, and the repository, package and data folder still use that name. It is an independent project, not affiliated with Anthropic.
+Guru was called Baton until recently. Installs from then update as usual and keep their data in `~/.baton`. It is an independent project, not affiliated with Anthropic.
 
 ## Install
 
@@ -28,28 +28,28 @@ You need [Git](https://git-scm.com), and [Claude Code](https://claude.com/claude
 **macOS** 13 or later, Apple Silicon:
 
 ```sh
-brew install --cask noahsmo/tap/baton
+brew install --cask noahsmo/tap/guru
 ```
 
 **Linux**, x64 or arm64:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/NoahSmo/Baton/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/NoahSmo/Guru/main/install.sh | sh
 ```
 
 <details>
 <summary>Manual install and options</summary>
 
-**macOS.** The app is not notarized by Apple. Homebrew takes care of it; if you download the zip from the [releases page](https://github.com/NoahSmo/Baton/releases) instead, clear the quarantine flag yourself:
+**macOS.** The app is not notarized by Apple. Homebrew takes care of it; if you download the zip from the [releases page](https://github.com/NoahSmo/Guru/releases) instead, clear the quarantine flag yourself:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Guru.app
 ```
 
-**Linux.** [The script](install.sh) installs the `.deb` on Debian and Ubuntu and the `.rpm` on Fedora and openSUSE, both through `sudo`. Elsewhere it unpacks the app in `~/.local/share/baton`, with a `baton` command and a menu entry.
+**Linux.** [The script](install.sh) installs the `.deb` on Debian and Ubuntu and the `.rpm` on Fedora and openSUSE, both through `sudo`. Elsewhere it unpacks the app in `~/.local/share/guru`, with a `guru` command and a menu entry.
 
-- `BATON_INSTALL=user` forces the install in your home folder; `BATON_VERSION=x.y.z` picks a version. Put them before `sh`: `curl … | BATON_INSTALL=user sh`.
-- Packages are also on the [releases page](https://github.com/NoahSmo/Baton/releases).
+- `GURU_INSTALL=user` forces the install in your home folder; `GURU_VERSION=x.y.z` picks a version. Put them before `sh`: `curl … | GURU_INSTALL=user sh`.
+- Packages are also on the [releases page](https://github.com/NoahSmo/Guru/releases).
 - Linear and Sentry keys are stored with the Secret Service (GNOME Keyring, KWallet…), so connecting them needs one running.
 
 </details>
