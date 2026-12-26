@@ -590,6 +590,8 @@ export interface Feature {
   pr?: PullRequestStatus
   /** Tree of the worktree when the last turn began, to show what that turn changed. */
   turnBase: string | null
+  /** Agent that created this one to split its work; null when the user did. */
+  parentId: string | null
   createdAt: number
   updatedAt: number
 }
@@ -677,6 +679,8 @@ export type Notice =
   | { code: 'account_switched'; from: string; to: string; resumed: boolean }
   /** The turn went past the token budget of a turn and was stopped, to be carried on by the user. */
   | { code: 'turn_paused'; tokens: number; requests: number }
+  /** The agent handed part of its work to new agents. */
+  | { code: 'agents_created'; titles: string[] }
 
 /** What a turn cost in requests: each one sends the whole conversation again. */
 export interface TurnStats {
@@ -973,6 +977,9 @@ export interface Api {
   rtkInstalled(): Promise<boolean>
   /** What in the accounts' settings spends the limit faster. */
   usageAdvice(): Promise<UsageAdvice[]>
+  /** Whether agents may create other agents to split their work. */
+  getSplitWork(): Promise<boolean>
+  setSplitWork(enabled: boolean): Promise<void>
   getRemoveWorktreeOnArchive(): Promise<boolean>
   setRemoveWorktreeOnArchive(enabled: boolean): Promise<void>
   getClaudeAccounts(): Promise<ClaudeAccounts>

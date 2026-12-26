@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -503,5 +504,55 @@ describe('organising agents', () => {
     expect(store.listTurnCosts()).toEqual([
       expect.objectContaining({ featureId: 'a', costUsd: 3, requests: 73, tokens: 26_800_000, subagentTokens: 1_000_000, prompt: 'go' })
     ])
+  })
+})
+
+describe('splitting work', () => {
+  function repo(maxRunning: number) {
+    const ctx = setup(maxRunning)
+    const { path } = ctx.store.getProject('p')!
+    const run = (...args: string[]) => execFileSync('git', args, { cwd: path })
+    run('init', '-q', '-b', 'main')
+    run('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'one')
+    return ctx
+  }
+  const tasks = [
+    { title: 'Fix login', prompt: 'fix it' },
+    { title: 'Dark mode', prompt: 'add it' }
+  ]
+
+  it('gives each task an agent set up like the one asking, on its own branch, within the slots', async () => {
+    const { store, manager, add } = repo(2)
+    add('a', { agentModel: 'opus', permissionMode: 'acceptEdits' })
+    manager.send('a', 'two things')
+    const answer = await agents.get('a')!.createAgents!(tasks)
+    const child = (title: string) => store.listFeatures().find((f) => f.title === title)!
+    expect(child('Fix login')).toMatchObject({ parentId: 'a', branch: 'feat/fix-login', status: 'working', agentModel: 'opus', permissionMode: 'acceptEdits' })
+    expect(child('Dark mode')).toMatchObject({ parentId: 'a', branch: 'feat/dark-mode', status: 'queued' })
+    expect(sent.at(-1)).toMatchObject({ featureId: child('Fix login').worktreePath, text: 'fix it' })
+    expect(answer).toContain('"Fix login": started, on branch feat/fix-login')
+    expect(answer).toContain('"Dark mode": queued')
+    expect(store.listEvents('a').at(-1)!.event).toEqual({ kind: 'notice', notice: { code: 'agents_created', titles: ['Fix login', 'Dark mode'] } })
+    // A created agent does not create others.
+    expect(agents.get(child('Fix login').worktreePath)!.createAgents).toBeUndefined()
+  })
+
+  it('creates nothing once the turn is stopped or the setting is off', async () => {
+    const { store, manager, add } = repo(2)
+    add('a')
+    manager.send('a', 'two things')
+    const create = agents.get('a')!.createAgents!
+    await expect(create(tasks, AbortSignal.abort())).rejects.toThrow('not created')
+    manager.splitWork = false
+    await expect(create(tasks)).rejects.toThrow('turned off')
+    expect(store.listFeatures()).toHaveLength(1)
+  })
+
+  it('is not offered without worktrees, where agents would edit the same files', () => {
+    const { store, manager, add } = repo(2)
+    store.updateProject({ ...store.getProject('p')!, worktrees: false })
+    add('a')
+    manager.send('a', 'two things')
+    expect(agents.get('a')!.createAgents).toBeUndefined()
   })
 })

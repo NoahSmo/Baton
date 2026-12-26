@@ -25,6 +25,7 @@ The code calls an agent and its branch a *feature*. *Baton*, the app's former na
 | `src/main/worktree.ts` | git worktree lifecycle |
 | `src/main/git.ts` | git status, history and commits |
 | `src/main/pullRequest.ts` | pull and merge requests, through `gh` or `glab` |
+| `src/main/splitWork.ts` | the tool agents create other agents with |
 | `src/main/tokenSaver.ts` | what keeps agents light on the usage limit |
 | `src/main/linear.ts` | Linear GraphQL client |
 | `src/main/sentry.ts` | Sentry REST client |

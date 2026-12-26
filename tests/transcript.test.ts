@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildTranscript, followUp, groupTools, pendingRequest, toolState, toolSummary, type Item } from '../src/renderer/src/transcript'
 import { DICTS } from '../src/shared/i18n'
+import { CREATE_AGENTS_TOOL } from '../src/shared/splitWork'
 import type { StoredEvent, UiEvent } from '../src/shared/types'
 
 const build = (events: StoredEvent[], lang: 'en' | 'fr' = 'en') => buildTranscript(events, DICTS[lang], lang)
@@ -21,6 +22,20 @@ describe('buildTranscript', () => {
     expect(items).toHaveLength(2)
     expect(items[0]).toMatchObject({ type: 'tool', name: 'Bash', result: { content: 'boom', isError: true } })
     expect(items[1]).toMatchObject({ type: 'tool', name: 'Read', result: { content: 'file', isError: false } })
+  })
+
+  it('names the agents created, without taking the call still running for a lost one', () => {
+    const input = { agents: [{ title: 'Fix login', prompt: 'a' }, { title: 'Dark mode', prompt: 'b' }] }
+    const { items } = build(
+      journal([
+        { kind: 'tool_use', toolUseId: 't1', name: CREATE_AGENTS_TOOL, input },
+        { kind: 'notice', notice: { code: 'agents_created', titles: ['Fix login', 'Dark mode'] } }
+      ])
+    )
+    expect(items[0]).not.toHaveProperty('orphaned')
+    expect(items[1]).toMatchObject({ type: 'note', tone: 'info', text: '2 agents created: Fix login, Dark mode.' })
+    expect(toolSummary(input, CREATE_AGENTS_TOOL)).toBe('Fix login, Dark mode')
+    expect(toolSummary({ agents: 'malformed' }, CREATE_AGENTS_TOOL)).toBe('')
   })
 
   it('keeps the attachments of a user message', () => {

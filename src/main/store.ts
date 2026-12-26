@@ -97,6 +97,7 @@ function toFeature(r: Row): Feature {
     queuePosition: null,
     prUrl: (r.pr_url as string | null) ?? null,
     turnBase: (r.turn_base as string | null) ?? null,
+    parentId: (r.parent_id as string | null) ?? null,
     createdAt: r.created_at as number,
     updatedAt: r.updated_at as number
   }
@@ -182,7 +183,8 @@ export class Store {
       'archived INTEGER',
       'pr_url TEXT',
       'turn_base TEXT',
-      'context_usage TEXT'
+      'context_usage TEXT',
+      'parent_id TEXT'
     ])
     this.addColumns('projects', ['color TEXT', 'linear_label_id TEXT', 'linear_label_name TEXT', 'linear_labels TEXT', 'linear_projects TEXT', 'commands TEXT', 'templates TEXT', 'worktrees INTEGER', 'qa TEXT', 'image TEXT', 'account_ids TEXT', 'pull_branch TEXT', 'connectors INTEGER'])
     if (!countedBefore) this.recoverCompactionCosts()
@@ -278,8 +280,8 @@ export class Store {
       .prepare(
         `INSERT INTO features (id, project_id, title, branch, worktree_path, status, permission_mode,
            session_id, model, cost_usd, limit_resets_at, created_at, updated_at,
-           linear_issue_id, linear_identifier, linear_url, agent_model, context_tokens, agent_effort)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           linear_issue_id, linear_identifier, linear_url, agent_model, context_tokens, agent_effort, parent_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         f.id,
@@ -300,7 +302,8 @@ export class Store {
         f.linear?.url ?? null,
         f.agentModel,
         f.contextTokens,
-        f.agentEffort
+        f.agentEffort,
+        f.parentId ?? null
       )
   }
 

@@ -86,6 +86,7 @@ export function SettingsDialog({ version, section: initialSection, onLanguage, o
   const [section, setSection] = useState<SettingsSection>(initialSection ?? remembered)
   const [maxRunning, setMaxRunning] = useState<number | null>(null)
   const [autoContinue, setAutoContinue] = useState<boolean | null>(null)
+  const [splitWork, setSplitWork] = useState<boolean | null>(null)
   const [removeOnArchive, setRemoveOnArchive] = useState<boolean | null>(null)
   const [autoRemoveMerged, setAutoRemoveMerged] = useState<boolean | null>(null)
   const [saver, setSaver] = useState<TokenSaver | null>(null)
@@ -115,6 +116,7 @@ export function SettingsDialog({ version, section: initialSection, onLanguage, o
     })
     void window.api.getMaxRunning().then(setMaxRunning)
     void window.api.getAutoContinue().then(setAutoContinue)
+    void window.api.getSplitWork().then(setSplitWork)
     void window.api.getRemoveWorktreeOnArchive().then(setRemoveOnArchive)
     void window.api.getAutoRemoveMerged().then(setAutoRemoveMerged)
     void window.api.getTokenSaver().then(setSaver)
@@ -156,6 +158,11 @@ export function SettingsDialog({ version, section: initialSection, onLanguage, o
   function changeAutoRemoveMerged(enabled: boolean) {
     setAutoRemoveMerged(enabled)
     void window.api.setAutoRemoveMerged(enabled)
+  }
+
+  function changeSplitWork(enabled: boolean) {
+    setSplitWork(enabled)
+    void window.api.setSplitWork(enabled)
   }
 
   function changeRemoveOnArchive(enabled: boolean) {
@@ -374,6 +381,7 @@ export function SettingsDialog({ version, section: initialSection, onLanguage, o
             <Segmented label={t.statusbar.maxRunning} options={[1, 2, 3, 0]} value={maxRunning} render={(n) => n || '∞'} onChange={changeMaxRunning} />
           </Row>
         )}
+        {splitWork !== null && <Toggle label={t.statusbar.splitWork} hint={t.statusbar.splitWorkHint} checked={splitWork} onChange={changeSplitWork} />}
         {autoContinue !== null && <Toggle label={t.statusbar.autoContinue} hint={t.statusbar.autoContinueHint} checked={autoContinue} onChange={changeAutoContinue} />}
         {autoRemoveMerged !== null && <Toggle label={t.statusbar.autoRemoveMerged} hint={t.statusbar.autoRemoveMergedHint} checked={autoRemoveMerged} onChange={changeAutoRemoveMerged} />}
         {removeOnArchive !== null && <Toggle label={t.statusbar.removeWorktreeOnArchive} hint={t.statusbar.removeWorktreeOnArchiveHint} checked={removeOnArchive} onChange={changeRemoveOnArchive} />}

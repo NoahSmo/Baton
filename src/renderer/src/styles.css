@@ -1336,6 +1336,17 @@ button.link:hover:not(:disabled) {
   font-weight: 600;
 }
 
+.agent-tasks {
+  margin-bottom: 10px;
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.agent-tasks summary {
+  padding: 4px 0;
+  cursor: pointer;
+}
+
 .plan-body {
   margin-bottom: 12px;
   padding: 10px 14px;
