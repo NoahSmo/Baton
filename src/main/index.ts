@@ -1165,6 +1165,7 @@ void app.whenReady().then(() => {
     usageSpent: refreshUsage,
     limitLifted: (stopped) => void continueLimited(stopped)
   })
+  manager.removeWorktreeOnArchive = removeWorktreeOnArchive
   const storedIcon = readSettings().appIcon as AppIcon
   applyAppIcon(APP_ICONS.includes(storedIcon) ? storedIcon : APP_ICONS[0], true)
   registerIpc()
