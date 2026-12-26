@@ -8,13 +8,16 @@ import type { TokenSaver, UsageAdvice } from './tokenSaver'
 // Single place to rename the app.
 
 export const APP_NAME = 'Guru'
-/** Kept from the app's former name, Baton: it names the data folder (~/.baton) and the Linux install paths. */
-export const APP_SLUG = 'baton'
+/** Names the data folder (~/.guru) and the Linux install paths. */
+export const APP_SLUG = 'guru'
+/** The app's former name: installs from then keep their data folder and profile. */
+export const LEGACY_SLUG = 'baton'
 /** Folder of the browser storage (rail layout, drafts, presets), named before the rename so it carries over. */
-export const USER_DATA_NAME = 'Baton'
+export const USER_DATA_NAME = 'Guru'
+export const LEGACY_USER_DATA_NAME = 'Baton'
 /** Where releases are published and how Homebrew knows the app; both still carry the former name. */
-export const GITHUB_REPO = 'NoahSmo/Baton'
-export const BREW_CASK = 'noahsmo/tap/baton'
+export const GITHUB_REPO = 'NoahSmo/Guru'
+export const BREW_CASK = 'noahsmo/tap/guru'
 /** Installs or upgrades the app on Linux. */
 export const LINUX_INSTALL_COMMAND = `curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPO}/main/install.sh | sh`
 

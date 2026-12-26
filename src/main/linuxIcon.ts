@@ -17,6 +17,8 @@ export interface LinuxIconPaths {
   home: string
   /** Desktop entry name, without `.desktop`. */
   slug: string
+  /** Installs from before the rename keep their entry under this name. */
+  legacySlug?: string
   /** Where the copies of the icons live: a folder updates do not wipe. */
   store: string
 }
@@ -30,9 +32,13 @@ export interface LinuxIconPaths {
  * Returns whether the entry changed; false when there is no entry to start from (development, AppImage).
  */
 export function setLinuxDesktopIcon(source: string, name: string, paths: LinuxIconPaths): boolean {
-  const userEntry = join(paths.home, '.local', 'share', 'applications', `${paths.slug}.desktop`)
-  const base = [userEntry, `/usr/share/applications/${paths.slug}.desktop`].find((file) => existsSync(file))
-  if (!base) return false
+  const entries = [paths.slug, ...(paths.legacySlug ? [paths.legacySlug] : [])].map((slug) => {
+    const user = join(paths.home, '.local', 'share', 'applications', `${slug}.desktop`)
+    return { user, base: [user, `/usr/share/applications/${slug}.desktop`].find((file) => existsSync(file)) }
+  })
+  const found = entries.find((entry) => entry.base)
+  if (!found?.base) return false
+  const { user: userEntry, base } = found
   mkdirSync(paths.store, { recursive: true })
   const icon = join(paths.store, `${name}.png`)
   copyFileSync(source, icon)

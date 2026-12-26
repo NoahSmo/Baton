@@ -37,11 +37,11 @@ export function GitActions({ feature, git, variant = 'inline' }: Props) {
     if (variant !== 'inline') return
     const onShip = () => void commands.current.ship()
     const onMerge = () => void commands.current.merge()
-    window.addEventListener('baton:ship', onShip)
-    window.addEventListener('baton:merge', onMerge)
+    window.addEventListener('guru:ship', onShip)
+    window.addEventListener('guru:merge', onMerge)
     return () => {
-      window.removeEventListener('baton:ship', onShip)
-      window.removeEventListener('baton:merge', onMerge)
+      window.removeEventListener('guru:ship', onShip)
+      window.removeEventListener('guru:merge', onMerge)
     }
   }, [variant])
 

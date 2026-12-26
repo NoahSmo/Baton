@@ -115,6 +115,8 @@ export interface ManagerSink {
   usageWarning(warning: UsageWarning | null): void
   /** What the agents last reported of each usage window; empty once the limit lifted. */
   usageWindows(windows: UsageWindow[]): void
+  /** A turn ended: what the account has used has moved. */
+  usageSpent(): void
   /** The usage limit reset: these agents were stopped by it and may need a thread to carry on. */
   limitLifted(stopped: Feature[]): void
 }
@@ -613,7 +615,7 @@ export class Manager {
       })
     }
     const worktree = await createWorktree(project.path, this.projectWorktrees(project), slugify(title), undefined, source.branch, project.pullBranch)
-    const carry = await mkdtemp(join(tmpdir(), 'baton-carry-'))
+    const carry = await mkdtemp(join(tmpdir(), 'guru-carry-'))
     try {
       if (await captureChanges(source.worktreePath, carry)) await applyChanges(carry, worktree.path)
     } catch {
@@ -917,7 +919,7 @@ export class Manager {
     const failed = await failedChecks(worktreePath, branch)
     if (!failed.length) throw new Error(this.t().errors.noFailedCheck)
     // As a document: the agent reads what it needs of it, and the conversation stays readable.
-    const dir = await mkdtemp(join(tmpdir(), 'baton-ci-'))
+    const dir = await mkdtemp(join(tmpdir(), 'guru-ci-'))
     try {
       const file = join(dir, 'ci.log')
       await writeFile(file, failed.map((c) => `===== ${c.name} =====\n${c.url}\n\n${c.log || '(no log available)'}\n`).join('\n'))
@@ -1100,6 +1102,7 @@ export class Manager {
     if (event.kind === 'result') {
       patch.costUsd = feature.costUsd + event.turnCostUsd
       this.inflight.delete(featureId)
+      this.sink.usageSpent()
       // Kept at every turn's end, while the process is sure to be up, for when it no longer is.
       void this.contextUsage(featureId).catch(() => {})
       void this.detectPullRequest(featureId)

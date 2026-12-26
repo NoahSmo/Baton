@@ -19,3 +19,27 @@ export function mergeWindows(polled: UsageWindow[], reported: UsageWindow[], now
   }
   return [...merged.values()]
 }
+
+/**
+ * Runs at once, then at most once per interval: the calls made meanwhile share one run at its end,
+ * so the last of them is always followed by one.
+ */
+export function throttled(run: () => void, ms: number): () => void {
+  let cooling = false
+  let again = false
+  const call = (): void => {
+    if (cooling) {
+      again = true
+      return
+    }
+    cooling = true
+    setTimeout(() => {
+      cooling = false
+      if (!again) return
+      again = false
+      call()
+    }, ms)
+    run()
+  }
+  return call
+}

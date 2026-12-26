@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { isCurrent, mergeWindows } from '../src/shared/usageWindows'
+import { describe, expect, it, vi } from 'vitest'
+import { isCurrent, mergeWindows, throttled } from '../src/shared/usageWindows'
 
 const now = 1_000_000_000
 const later = now / 1000 + 3600
@@ -31,5 +31,22 @@ describe('mergeWindows', () => {
   it('uses a report without a reset time only when nothing else is known', () => {
     expect(mergeWindows([session(0.1, later)], [session(0.9)], now)).toEqual([session(0.1, later)])
     expect(mergeWindows([], [session(0.9)], now)).toEqual([session(0.9)])
+  })
+})
+
+describe('throttled', () => {
+  it('runs at once, then once more for all the calls made meanwhile', () => {
+    vi.useFakeTimers()
+    const run = vi.fn()
+    const call = throttled(run, 1000)
+    call()
+    call()
+    call()
+    expect(run).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1000)
+    expect(run).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(5000)
+    expect(run).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
   })
 })

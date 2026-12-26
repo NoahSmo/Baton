@@ -2,7 +2,7 @@
 
 ## Agents and worktrees
 
-- An agent's worktree lives in `~/.baton/worktrees/`, on a new branch: `feat/<title>`, or the name Linear suggests when the agent starts from an issue.
+- An agent's worktree lives in `~/.guru/worktrees/` (`~/.baton/` for installs from before the rename to Guru, here and below), on a new branch: `feat/<title>`, or the name Linear suggests when the agent starts from an issue.
 - The branch is cut from the project folder's current branch, or from the one you pick in the project settings, brought up to date from its remote first.
 - Untracked `.env*` files at the root of the repository are copied into the new worktree.
 - Worktrees can be turned off per project. Every agent then edits the project folder itself.
@@ -17,7 +17,7 @@
 
 ## Files
 
-Everything is in `~/.baton/`; set `BATON_DATA_DIR` to put it elsewhere.
+Everything is in `~/.guru/`; set `GURU_DATA_DIR` to put it elsewhere.
 
 | Path | Content |
 |---|---|

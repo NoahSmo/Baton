@@ -23,6 +23,8 @@ import {
   APP_ICONS,
   APP_NAME,
   APP_SLUG,
+  LEGACY_SLUG,
+  LEGACY_USER_DATA_NAME,
   DEFAULT_MAX_RUNNING,
   USER_DATA_NAME,
   type AgentEffort,
@@ -72,7 +74,7 @@ import { draftHandoff } from './handoff'
 import { baseBranch, draftPullRequest, pullRequestSupport } from './pullRequest'
 import { LinearClient } from './linear'
 import { parseSentryTarget } from '../shared/sentry'
-import { isCurrent, mergeWindows } from '../shared/usageWindows'
+import { isCurrent, mergeWindows, throttled } from '../shared/usageWindows'
 import { SentryClient, type SentryAccess } from './sentry'
 import { initCrashReporting, normalizeCrashReporting } from './crashReporting'
 import { Manager } from './manager'
@@ -98,6 +100,7 @@ import {
   updateDir,
   upgradeWithBrew
 } from './updater'
+import { namedFolder } from './legacyPaths'
 import { Store } from './store'
 import { Terminals } from './terminals'
 
@@ -122,7 +125,7 @@ function adoptShellPath(): void {
 
 if (app.isPackaged) adoptShellPath()
 
-const dataDir = process.env.BATON_DATA_DIR ?? join(homedir(), `.${APP_SLUG}`)
+const dataDir = process.env.GURU_DATA_DIR ?? process.env.BATON_DATA_DIR ?? namedFolder(homedir(), `.${APP_SLUG}`, `.${LEGACY_SLUG}`)
 
 const linearKey = new SecretFile(join(dataDir, 'linear.key'))
 const sentryKey = new SecretFile(join(dataDir, 'sentry.key'))
@@ -208,7 +211,7 @@ function applyAppIcon(next: AppIcon, initial = false): void {
     // Starting with the default icon leaves the installed entry alone.
     if (app.isPackaged && !(initial && next === APP_ICONS[0])) {
       try {
-        setLinuxDesktopIcon(iconFile(next), next, { home: homedir(), slug: APP_SLUG, store: join(dataDir, 'app-icons') })
+        setLinuxDesktopIcon(iconFile(next), next, { home: homedir(), slug: APP_SLUG, legacySlug: LEGACY_SLUG, store: join(dataDir, 'app-icons') })
       } catch (err) {
         console.error('app icon: could not update the desktop entry', err)
       }
@@ -255,6 +258,8 @@ function setUsageWindows(windows: UsageWindow[]): void {
 }
 
 const USAGE_POLL_MS = 2 * 60_000
+/** Several agents can finish together: the account is not asked for each. */
+const USAGE_REFRESH_MS = 15_000
 
 async function pollUsage(): Promise<void> {
   const fresh = await fetchClaudeUsage()
@@ -262,6 +267,8 @@ async function pollUsage(): Promise<void> {
   polledWindows = fresh
   setUsageWindows(reportedWindows)
 }
+
+const refreshUsage = throttled(() => void pollUsage(), USAGE_REFRESH_MS)
 
 /** Shown even with the window in front: the next agents started could hit the limit. */
 function warnUsage(warning: UsageWarning | null): void {
@@ -1123,7 +1130,7 @@ function registerIpc(): void {
 
 app.setName(APP_NAME)
 // setName would move the browser storage to a new folder and leave the old one behind.
-app.setPath('userData', join(app.getPath('appData'), USER_DATA_NAME))
+app.setPath('userData', namedFolder(app.getPath('appData'), USER_DATA_NAME, LEGACY_USER_DATA_NAME))
 
 void app.whenReady().then(() => {
   mkdirSync(dataDir, { recursive: true })
@@ -1155,6 +1162,7 @@ void app.whenReady().then(() => {
     pullRequest: notify,
     usageWarning: warnUsage,
     usageWindows: setUsageWindows,
+    usageSpent: refreshUsage,
     limitLifted: (stopped) => void continueLimited(stopped)
   })
   const storedIcon = readSettings().appIcon as AppIcon

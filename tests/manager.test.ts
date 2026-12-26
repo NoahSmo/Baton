@@ -48,6 +48,7 @@ function setup(maxRunning = 1) {
     attention: () => {},
     usageWarning: (w) => warnings.push(w),
     usageWindows: () => {},
+    usageSpent: () => {},
     limitLifted: (stopped) => lifted.push(stopped.map((f) => f.id))
   }
   let max = maxRunning
@@ -254,6 +255,7 @@ describe('agent slots', () => {
       attention: () => {},
       usageWarning: () => {},
       usageWindows: () => {},
+      usageSpent: () => {},
     limitLifted: () => {}
     })
     expect(store.getFeature('a')!.status).toBe('idle')

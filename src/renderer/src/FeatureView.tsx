@@ -163,8 +163,8 @@ export function FeatureView({
   }, [draft])
   useEffect(() => {
     const open = () => setFinding(true)
-    window.addEventListener('baton:find', open)
-    return () => window.removeEventListener('baton:find', open)
+    window.addEventListener('guru:find', open)
+    return () => window.removeEventListener('guru:find', open)
   }, [])
   const scroller = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)

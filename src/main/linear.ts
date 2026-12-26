@@ -2,7 +2,7 @@ import { DICTS, type Dict } from '../shared/i18n'
 import type { CreateLinearIssueInput, LinearIssue, LinearIssueDetails, LinearLabel, LinearProject, LinearProjectStatus, LinearState, LinearTeam } from '../shared/types'
 
 // Overridable so the app can be exercised against a local stand-in for Linear.
-const ENDPOINT = process.env.BATON_LINEAR_URL ?? 'https://api.linear.app/graphql'
+const ENDPOINT = process.env.GURU_LINEAR_URL ?? process.env.BATON_LINEAR_URL ?? 'https://api.linear.app/graphql'
 
 /** Linear's workflow categories, in the order work moves through them. */
 const STATE_TYPE_ORDER = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled']
